@@ -106,7 +106,8 @@ export function TenantSettingsModal({
                 <div>
                   <label className="block text-sm font-medium text-gray-300 mb-2">SMTP Password</label>
                   <input 
-                    type="password" className="input-field" placeholder="••••••••••••"
+                    type="password" className="input-field" placeholder={settingsClient.tenant?.hasSmtpPassword ? "Saved. Type a new one to replace it" : "••••••••••••"}
+                    autoComplete="new-password"
                     value={settingsForm.smtpPass || ''} onChange={e => setSettingsForm({...settingsForm, smtpPass: e.target.value})}
                   />
                 </div>
@@ -125,7 +126,19 @@ export function TenantSettingsModal({
                   type="url" className="input-field" placeholder="https://api.myapp.com/webhooks/authhub"
                   value={settingsForm.webhookUrl || ''} onChange={e => setSettingsForm({...settingsForm, webhookUrl: e.target.value})}
                 />
+                <p className="text-xs text-gray-500 mt-2">
+                  Must start with https://. Leave it empty to stop sending events. AuthHub sends user.created, login.success, session.revoked and mfa.enabled.
+                </p>
               </div>
+              {settingsClient.tenant?.webhookSecret && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">Signing secret</label>
+                  <input type="text" readOnly className="input-field font-mono text-xs" value={settingsClient.tenant.webhookSecret} onFocus={e => e.target.select()} />
+                  <p className="text-xs text-gray-500 mt-2">
+                    Each request carries an X-AuthHub-Signature header: the hex HMAC-SHA256 of the raw request body with this secret. Compare it before trusting the event.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 

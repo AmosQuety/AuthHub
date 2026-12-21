@@ -5,7 +5,8 @@ import { useTenantState } from "../contexts/TenantContext";
 import { useToast } from "../contexts/ToastContext";
 import { api, ApiError, API_URL } from "../lib/api";
 import { SocialLoginButtons } from "../components/SocialLoginButtons";
-import { Mail, Lock, Loader2, ShieldCheck } from "lucide-react";
+import { Mail, Lock, Loader2, ShieldCheck, Fingerprint } from "lucide-react";
+import { signInWithPasskey, passkeysSupported } from "../lib/passkey";
 
 interface LoginProps {
   onIntentPrefetchDashboard?: () => void;
@@ -44,8 +45,15 @@ export default function Login({ onIntentPrefetchDashboard }: LoginProps) {
           password,
           ...(clientId ? { client_id: clientId } : {}),
         });
-        if (data.mfaRequired) {
-          navigate("/mfa-challenge", { state: { mfaToken: data.mfaToken } });
+        if (data.mfaRequired || data.status === "mfa_required") {
+          navigate("/mfa-challenge", {
+            state: {
+              mfaToken: data.mfaToken ?? data.mfa_token,
+              methods: data.methods,
+              emailCodeSent: data.emailCodeSent,
+              from,
+            },
+          });
           return { error: "" };
         }
         login(data.accessToken, data.user);
@@ -96,6 +104,33 @@ export default function Login({ onIntentPrefetchDashboard }: LoginProps) {
     observer.observe(submitButtonRef.current);
     return () => observer.disconnect();
   }, [onIntentPrefetchDashboard]);
+
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const [passkeyPending, setPasskeyPending] = useState(false);
+  const showPasskey = passkeysSupported() && tenant?.allowPasskeys !== false;
+
+  const handlePasskeyLogin = async () => {
+    const email = emailInputRef.current?.value.trim() ?? "";
+    if (!email) {
+      setOauthError("Enter your email address, then choose Sign in with a passkey.");
+      emailInputRef.current?.focus();
+      return;
+    }
+    setOauthError("");
+    setPasskeyPending(true);
+    try {
+      const data = await signInWithPasskey({ email, ...(clientId ? { client_id: clientId } : {}) });
+      login(data.accessToken, data.user);
+      success("Logged in successfully");
+      const isAdmin = Array.isArray(data.user?.roles) && data.user.roles.includes("ADMIN");
+      navigate(isAdmin ? "/admin/dashboard" : from, { replace: true });
+    } catch (err: any) {
+      const msg = err instanceof ApiError ? err.message : err?.message || "Passkey sign-in failed";
+      setOauthError(msg);
+    } finally {
+      setPasskeyPending(false);
+    }
+  };
 
   const handleGoogleLogin = () => {
     window.location.href = `${API_URL}/auth/google?mode=login`;
@@ -150,9 +185,11 @@ export default function Login({ onIntentPrefetchDashboard }: LoginProps) {
               <div className="relative">
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/25 pointer-events-none" />
                 <input
+                  ref={emailInputRef}
                   id="email"
                   name="email"
                   type="email"
+                  autoComplete="username webauthn"
                   required
                   className="input-field pl-10"
                   placeholder="name@company.com"
@@ -191,6 +228,17 @@ export default function Login({ onIntentPrefetchDashboard }: LoginProps) {
               {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Sign in"}
             </button>
           </form>
+
+          {showPasskey && (
+            <button
+              type="button"
+              onClick={handlePasskeyLogin}
+              disabled={passkeyPending || isPending}
+              className="btn-secondary w-full mt-3 flex items-center justify-center gap-2"
+            >
+              {passkeyPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Fingerprint className="w-4 h-4" /> Sign in with a passkey</>}
+            </button>
+          )}
 
           <SocialLoginButtons onGoogleLogin={handleGoogleLogin} onGithubLogin={handleGithubLogin} />
 

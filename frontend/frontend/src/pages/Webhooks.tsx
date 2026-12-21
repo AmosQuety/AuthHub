@@ -2,6 +2,15 @@ import { useState, useEffect } from "react";
 import { Webhook, Network, Plus, Trash2, ExternalLink, ShieldCheck, Clock, AlertCircle, CheckCircle2, ChevronRight, X, Loader2 } from "lucide-react";
 import { api, ApiError } from "../lib/api";
 import { useToast } from "../contexts/ToastContext";
+import { useAuthState } from "../contexts/AuthContext";
+
+/** "" means the platform scope (admins only): users who signed up outside any app. */
+const PLATFORM_SCOPE = "";
+
+interface AppScope {
+  tenantId: string;
+  name: string;
+}
 
 interface WebhookEndpoint {
   id: string;
@@ -30,6 +39,12 @@ export default function Webhooks() {
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const { success, error } = useToast();
+  const { user } = useAuthState();
+  const isAdmin = Array.isArray(user?.roles) && user!.roles!.includes("ADMIN");
+
+  // Webhooks belong to one app (tenant). Developers pick which app to manage.
+  const [apps, setApps] = useState<AppScope[]>([]);
+  const [scope, setScope] = useState<string | null>(null);
 
   // Form State
   const [newUrl, setNewUrl] = useState("");
@@ -39,17 +54,40 @@ export default function Webhooks() {
   const availableEvents = [
     { id: "user.created", label: "User Created", desc: "When a new user signs up" },
     { id: "login.success", label: "Login Success", desc: "When a user logs in successfully" },
-    { id: "session.revoked", label: "Session Revoked", desc: "When a logout occurs" },
+    { id: "session.revoked", label: "Session Revoked", desc: "When a session ends: logout, revoke or password change" },
     { id: "mfa.enabled", label: "MFA Enabled", desc: "When a user activates 2FA" },
   ];
 
   useEffect(() => {
+    (async () => {
+      try {
+        const data = await api.get("/developer/clients");
+        const list: AppScope[] = (data.clients || [])
+          .filter((c: any) => c.tenantId)
+          .map((c: any) => ({ tenantId: c.tenantId, name: c.name }));
+        setApps(list);
+        setScope(list[0]?.tenantId ?? (isAdmin ? PLATFORM_SCOPE : null));
+      } catch {
+        setScope(isAdmin ? PLATFORM_SCOPE : null);
+      } finally {
+        setIsLoading(false);
+      }
+    })();
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (scope === null) return;
+    setSelectedEndpoint(null);
+    setDeliveries([]);
     fetchEndpoints();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope]);
+
+  const scopeQuery = () => (scope ? `?tenantId=${encodeURIComponent(scope)}` : "");
 
   const fetchEndpoints = async () => {
     try {
-      const data = await api.get("/webhooks/mgmt");
+      const data = await api.get(`/webhooks/mgmt${scopeQuery()}`);
       setEndpoints(data);
     } catch (err: any) {
       error("Failed to load webhooks");
@@ -74,7 +112,8 @@ export default function Webhooks() {
       await api.post("/webhooks/mgmt", {
         url: newUrl,
         events: newEvents,
-        description: "Primary Webhook"
+        description: "Primary Webhook",
+        ...(scope ? { tenantId: scope } : {}),
       });
       success("Webhook created successfully");
       setIsModalOpen(false);
@@ -120,7 +159,21 @@ export default function Webhooks() {
           <h1 className="text-2xl font-bold text-white mb-1">Webhooks</h1>
           <p className="text-sm text-white/50">Real-time event streaming for your applications.</p>
         </div>
+        {(apps.length > 1 || (isAdmin && apps.length > 0)) && (
+          <select
+            className="input-field !w-auto text-sm py-2"
+            value={scope ?? ""}
+            onChange={(e) => setScope(e.target.value)}
+            aria-label="Application"
+          >
+            {apps.map((a) => (
+              <option key={a.tenantId} value={a.tenantId}>{a.name}</option>
+            ))}
+            {isAdmin && <option value={PLATFORM_SCOPE}>Platform (users outside any app)</option>}
+          </select>
+        )}
         <button 
+          disabled={scope === null}
           onClick={() => setIsModalOpen(true)}
           className="btn-primary !w-auto text-sm py-2 flex items-center gap-2"
         >
@@ -145,7 +198,9 @@ export default function Webhooks() {
                 {endpoints.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="text-center py-12 text-white/30">
-                      No webhooks configured yet.
+                      {scope === null
+                        ? "Register an application in the Developer Portal first. Webhooks belong to an app."
+                        : "No webhooks configured yet."}
                     </td>
                   </tr>
                 ) : (
