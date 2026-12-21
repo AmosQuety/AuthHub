@@ -24,18 +24,22 @@ Request
 
 Responses
 
-- 200 OK
-  - Body example (JSON):
+- 200 OK, signed in
+  - Body example (JSON). The refresh token is set as an HttpOnly `refreshToken` cookie, not returned in the body:
 
 ```json
 {
-  "access_token": "<RS256 JWT>",
+  "message": "Login successful",
+  "accessToken": "<RS256 JWT>",
+  "access_token": "<same RS256 JWT>",
   "token_type": "Bearer",
   "expires_in": 900,
-  "refresh_token": "<RS256 JWT>",
-  "id_token": "<ID Token>"
+  "user": { "id": "…", "email": "user@example.com", "name": null, "emailVerified": true, "roles": ["USER"], "sid": "…" }
 }
 ```
+
+- 200 OK, second step needed
+  - Body: `{ "status": "mfa_required", "mfaRequired": true, "mfa_token": "…", "methods": ["totp"] }`. See [MFA enforcement](../security/mfa-enforcement.md).
 
 - 401 Unauthorized
   - Cause: Invalid credentials
@@ -53,7 +57,7 @@ Implementation notes
 Security considerations
 
 - Clients should store `refresh_token` in secure storage (server side or HttpOnly cookie for browser flows).
-- Use multi-factor authentication (MFA) if tenant policy demands (MFA hooks invoked during social login and local login flows).
+- A second step is required when the user has MFA set up, the tenant requires MFA, or the sign-in looks risky. See [MFA enforcement](../security/mfa-enforcement.md).
 
 Related endpoints
 

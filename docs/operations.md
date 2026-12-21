@@ -8,7 +8,10 @@ Environment variables (key)
 - `DIRECT_URL` — direct DB connection for migrations (Prisma migrate).
 - `JWT_PRIVATE_KEY` — RS256 private key (PKCS#8 PEM). Required.
 - `JWT_PUBLIC_KEY` — RS256 public key (SPKI PEM). Required.
+- `JWT_PREVIOUS_PUBLIC_KEYS` — optional. Public keys from before a key rotation, separated by `|`. They stay in the JWKS and keep verifying older tokens. See "Rotating signing keys" below.
+- `ENCRYPTION_KEY` — key for secrets stored encrypted, such as tenant SMTP passwords. Required in production and must never change, or stored secrets become unreadable. Generate with `openssl rand -hex 32`.
 - `ARGON2_PEPPER` — optional static pepper for Argon2 hashing.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` — platform mail server. Tenants can set their own in the Developer Portal; their mail falls back to this one if theirs fails.
 - `BASE_URL` — canonical base URL for discovery and token `iss` claim.
 - `CLIENT_URL` / `FRONTEND_URL` — frontend base URL for social login redirects.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — Google OAuth credentials (if using social logins).
@@ -21,6 +24,14 @@ Deployment
 - Containerize the server (Dockerfile exists under `backend/Dockerfile`).
 - Ensure secrets are provided via a secure secret store (Kubernetes Secrets, cloud provider secret manager).
 - Use `BASE_URL` matching the externally accessible host (used in token `iss` and OIDC discovery).
+
+Rotating signing keys
+
+1. Move the current `JWT_PUBLIC_KEY` value into `JWT_PREVIOUS_PUBLIC_KEYS`.
+2. Generate a new pair (`node backend/scripts/generate-keys.mjs`), set `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY`, and deploy.
+3. After 7 days (the refresh token lifetime), remove the old key from `JWT_PREVIOUS_PUBLIC_KEYS`.
+
+Nobody is signed out: tokens signed with the old key keep verifying, and the JWKS publishes both keys so resource servers can verify them too.
 
 Scaling
 

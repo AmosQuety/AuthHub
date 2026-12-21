@@ -4,7 +4,7 @@ Webhook endpoints are security-sensitive because they can trigger changes in you
 
 Best practices
 
-- Verify each incoming request with the endpoint secret.
+- Verify each incoming request with the endpoint secret: the `X-AuthHub-Signature` header is the hex HMAC-SHA256 of the raw request body. Compare it in constant time before trusting the event.
 - Use HTTPS for every delivery target.
 - Reject unsigned or malformed requests.
 - Store webhook secrets securely and rotate them when a tenant or consumer is compromised.
@@ -12,14 +12,14 @@ Best practices
 
 Tenant scoping
 
-- AuthHub only exposes management data for the authenticated user's tenant.
-- Endpoint ownership is checked before delete or delivery log access.
+- Endpoints belong to one app (tenant) and receive only that app's users' events.
+- Only the app's owners and admins can list, add or delete its endpoints or read its delivery log.
 
 Retry behavior
 
-- Delivery retries are handled by the webhook service.
-- Persist delivery logs so you can see what failed and why.
-- Build idempotent receivers because retries and duplicate deliveries are possible.
+- Each event is sent once, with a 10-second timeout. Automatic retries are not built yet.
+- Every attempt is recorded in the delivery log, with the status code or error.
+- Build idempotent receivers anyway, using the event `id`, so retries can be added later safely.
 
 Stripe webhook note
 

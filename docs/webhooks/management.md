@@ -2,12 +2,13 @@
 
 ## POST /api/v1/webhooks/mgmt
 
-Create a tenant-scoped webhook endpoint.
+Create a webhook endpoint for one app (tenant).
 
 Request schema
 
 ```json
 {
+  "tenantId": "<your app's tenant id>",
   "url": "https://app.example.com/webhooks/authhub",
   "events": ["user.created", "login.success"],
   "description": "Notify our app of AuthHub activity"
@@ -20,7 +21,7 @@ Response schema
 
 ## GET /api/v1/webhooks/mgmt
 
-List all webhook endpoints for the current tenant.
+List the webhook endpoints of one app: `GET /api/v1/webhooks/mgmt?tenantId=<tenant id>`.
 
 Response schema
 
@@ -45,8 +46,9 @@ Response schema
 Security notes
 
 - All management endpoints require authentication.
-- Ownership is enforced using the tenant id from the authenticated user.
-- A webhook endpoint cannot be managed across tenant boundaries.
+- `tenantId` is required. You can manage an app's endpoints if you own the tenant or one of its OAuth clients. Admins can also manage them, and only admins can omit `tenantId` to manage platform-wide endpoints.
+- `url` must be `https://` (plain `http://localhost` is allowed outside production). `events` must be names from [Events](events.md).
+- The Developer Portal's tenant settings also manage one endpoint per app, signed with the tenant's webhook secret.
 
 Related pages
 
