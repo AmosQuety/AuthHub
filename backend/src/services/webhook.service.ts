@@ -1,8 +1,22 @@
 import crypto from "crypto";
 import prisma from "../db/client.js";
-import pino from "pino";
+import logger from "../core/logger.js";
 
-const logger = pino();
+/** Every event AuthHub can send. Keep in sync with docs/webhooks/events.md. */
+export const WEBHOOK_EVENTS = [
+    "user.created",
+    "login.success",
+    "session.revoked",
+    "mfa.enabled",
+] as const;
+
+export type WebhookEventName = (typeof WEBHOOK_EVENTS)[number];
+
+export const isWebhookEvent = (value: unknown): value is WebhookEventName =>
+    typeof value === "string" && (WEBHOOK_EVENTS as readonly string[]).includes(value);
+
+/** Description used for the endpoint managed from the Developer Portal's tenant settings. */
+export const PORTAL_WEBHOOK_DESCRIPTION = "Developer Portal webhook";
 
 export interface WebhookEvent {
     event: string;
@@ -102,6 +116,30 @@ class WebhookService {
 
             logger.error({ url: endpoint.url, error: error.message }, "Webhook delivery failed");
         }
+    }
+
+    /**
+     * Fire-and-forget dispatch. Webhook delivery can take up to 10 s per endpoint,
+     * so request handlers (login, register, logout) must never wait for it.
+     */
+    emit(event: WebhookEvent): void {
+        void this.dispatch(event);
+    }
+
+    /**
+     * Fire-and-forget dispatch for an event about one user. Looks up the user's
+     * tenant so the event reaches that tenant's endpoints.
+     */
+    emitForUser(userId: string | undefined | null, event: WebhookEventName, payload: Record<string, unknown>): void {
+        if (!userId) return;
+        void (async () => {
+            try {
+                const user = await prisma.user.findUnique({ where: { id: userId }, select: { tenantId: true } });
+                await this.dispatch({ event, payload: { userId, ...payload }, tenantId: user?.tenantId || undefined });
+            } catch (error) {
+                logger.error({ error, event }, "Failed to resolve tenant for webhook event");
+            }
+        })();
     }
 }
 

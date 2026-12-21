@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import prisma from "../../db/client.js";
-import { generateTokens, hashPassword, generateMfaToken } from "../../core/crypto.js";
+import { generateTokens, hashPassword } from "../../core/crypto.js";
+import { loadTenantForPolicy, policyOf, secondFactorsNeeded, mfaRequiredResponse } from "../mfa/stepUp.js";
 import crypto from "crypto";
 
 /** Creates a URL-safe slug from a string: "My App" → "my-app" */
@@ -198,13 +199,15 @@ export const googleCallback = async (req: Request, res: Response, next: NextFunc
         });
 
         // Check for MFA
-        const mfa = await prisma.mfaMethod.findFirst({
-            where: { userId: user.id, type: "totp", enabled: true }
-        });
+        // Second factor: the user's own methods and their tenant's require-MFA policy
+        const mfaTenant = await loadTenantForPolicy(undefined, user.tenantId);
+        const factors = await secondFactorsNeeded(user.id, policyOf(mfaTenant), 0);
 
-        if (mfa) {
-            const mfaToken = await generateMfaToken(user.id);
-            res.redirect(`${FRONTEND_URL}/mfa-challenge?mfa_token=${mfaToken}`);
+        if (factors) {
+            const challenge = await mfaRequiredResponse(user.id, factors, {});
+            const params = new URLSearchParams({ mfa_token: challenge.mfa_token, methods: factors.join(",") });
+            if (challenge.emailCodeSent) params.set("email_code_sent", "1");
+            res.redirect(`${FRONTEND_URL}/mfa-challenge?${params.toString()}`);
             return;
         }
 
@@ -477,13 +480,15 @@ export const githubCallback = async (req: Request, res: Response, next: NextFunc
 
 
         // Check for MFA
-        const mfa = await prisma.mfaMethod.findFirst({
-            where: { userId: user.id, type: "totp", enabled: true }
-        });
+        // Second factor: the user's own methods and their tenant's require-MFA policy
+        const mfaTenant = await loadTenantForPolicy(undefined, user.tenantId);
+        const factors = await secondFactorsNeeded(user.id, policyOf(mfaTenant), 0);
 
-        if (mfa) {
-            const mfaToken = await generateMfaToken(user.id);
-            res.redirect(`${FRONTEND_URL}/mfa-challenge?mfa_token=${mfaToken}`);
+        if (factors) {
+            const challenge = await mfaRequiredResponse(user.id, factors, {});
+            const params = new URLSearchParams({ mfa_token: challenge.mfa_token, methods: factors.join(",") });
+            if (challenge.emailCodeSent) params.set("email_code_sent", "1");
+            res.redirect(`${FRONTEND_URL}/mfa-challenge?${params.toString()}`);
             return;
         }
 

@@ -1,16 +1,17 @@
 import { Request, Response, NextFunction } from "express";
 import prisma from "../../db/client.js";
-import { getPublicJwk } from "../../core/crypto.js";
+import { getPublicJwks } from "../../core/crypto.js";
 
 const OIDC_CACHE = "public, max-age=3600, stale-while-revalidate=86400";
 
 export const getJwks = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const jwk = await getPublicJwk(); // Already includes kid (RFC 7638 thumbprint)
-    // Wrap in "keys" array as per JWKS standard (RFC 7517)
+    // Current key plus any previous keys still inside the rotation window.
+    // Each key carries its kid (RFC 7638 thumbprint). Wrapped per RFC 7517.
+    const keys = await getPublicJwks();
     res.set("Cache-Control", OIDC_CACHE);
     res.set("Vary", "Accept-Encoding");
-    res.json({ keys: [{ ...jwk, use: "sig", alg: "RS256" }] });
+    res.json({ keys });
   } catch (error) {
     next(error);
   }
@@ -30,7 +31,8 @@ export const getOpenIdConfiguration = (req: Request, res: Response): void => {
     subject_types_supported: ["public"],
     id_token_signing_alg_values_supported: ["RS256"],
     scopes_supported: ["openid", "profile", "email"],
-    token_endpoint_auth_methods_supported: ["client_secret_basic"],
+    // "none" is for public clients using PKCE.
+    token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
     claims_supported: ["sub", "iss", "email", "email_verified"],
   };
 

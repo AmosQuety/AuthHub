@@ -114,6 +114,43 @@ export const revokeLimiter = rateLimit({
   message: { status: "error", message: "Too many revocation requests." },
 });
 
+// Second-factor challenges (TOTP, emailed code, passkey). A 6-digit code has a
+// small search space, so only failed attempts count: 10 per 15 min per IP.
+// Each emailed code also allows only 5 attempts of its own.
+export const mfaChallengeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  skip: () => process.env.NODE_ENV === "test",
+  store: new RedisStore({
+    sendCommand: (...args: string[]) => redisClient.call(args[0], ...args.slice(1)) as any,
+    prefix: "hub:rl:mfa:",
+  }),
+  handler: (_req, res) => res.status(429).json({
+    error: "too_many_attempts",
+    message: "Too many verification attempts. Try again in 15 minutes.",
+  }),
+});
+
+// Sending emailed sign-in codes: 3 per 10 min per IP.
+export const mfaEmailSendLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === "test",
+  store: new RedisStore({
+    sendCommand: (...args: string[]) => redisClient.call(args[0], ...args.slice(1)) as any,
+    prefix: "hub:rl:mfa-email:",
+  }),
+  handler: (_req, res) => res.status(429).json({
+    error: "too_many_attempts",
+    message: "Too many codes requested. Try again in a few minutes.",
+  }),
+});
+
 // ---------------------------------------------------------------------------
 // Brute-Force Protection Service
 // Tracks failed login attempts per email in Redis — separate from IP rate

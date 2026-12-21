@@ -18,6 +18,14 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
+    // Only access tokens may be used as Bearer tokens. A refresh token belongs
+    // in its cookie, and an mfa_pending token only proves the first factor:
+    // accepting it here would let a password alone skip MFA.
+    if (payload.type === "refresh" || payload.type === "mfa_pending") {
+      res.status(401).json({ error: "Unauthorized: Wrong token type" });
+      return;
+    }
+
     req.user = {
       sub: payload.sub,
       sid: payload.sid as string,

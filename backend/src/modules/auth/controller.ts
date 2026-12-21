@@ -8,7 +8,9 @@ import { BruteForceService } from "../../middlewares/rateLimiter.js";
 import { webhookService } from "../../services/webhook.service.js";
 import logger from "../../core/logger.js";
 import crypto, { randomBytes } from "crypto";
-import { sendMail, buildVerificationEmail, buildPasswordResetEmail } from "../../core/mailer.js";
+import { sendMail, buildVerificationEmail, buildPasswordResetEmail, brandName, type MailTenant } from "../../core/mailer.js";
+import { issueLoginSession } from "./session.js";
+import { loadTenantForPolicy, policyOf, secondFactorsNeeded, mfaRequiredResponse } from "../mfa/stepUp.js";
 
 /** Creates a URL-safe slug from a string: "My App" → "my-app" */
 function slugify(str: string): string {
@@ -58,7 +60,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
     });
 
     // Trigger Webhook
-    await webhookService.dispatch({
+    webhookService.emit({
       event: "user.created",
       payload: {
         id: user.id,
@@ -181,114 +183,25 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       return;
     }
 
-    // --- NEW: Adaptive MFA Check ---
-    const mfaMethods = await prisma.mfaMethod.findMany({
-      where: { userId: user.id, enabled: true },
-    });
+    // --- Second factor: user's own methods, tenant policy and risk ---
+    const tenant = await loadTenantForPolicy(clientId, user.tenantId);
+    const factors = await secondFactorsNeeded(user.id, policyOf(tenant), riskScore);
 
-    if (mfaMethods.length > 0 || riskScore >= 40) {
-      const mfaToken = await generateMfaToken(user.id);
-
-      res.status(200).json({
-        status: "mfa_required",
-        mfa_token: mfaToken,
-        message: "MFA challenge required due to risk policy or user settings."
+    if (factors) {
+      AuditService.log({
+        userId: user.id,
+        action: "MFA_CHALLENGE_ISSUED",
+        status: "SUCCESS",
+        ipAddress,
+        deviceInfo,
+        details: { riskScore, methods: factors },
       });
+      res.status(200).json(await mfaRequiredResponse(user.id, factors, { clientId, riskScore }));
       return;
     }
-    // --- End MFA Check ---
 
-    // 1. Manually generate sessionId for atomicity
-    const sessionId = crypto.randomUUID();
-
-    // 2. Lookup entitlements for token generation
-    const entitlements = await prisma.entitlement.findMany({
-      where: { userId: user.id, status: "active" },
-      select: { planId: true },
-    });
-    const entitlementScopes = entitlements.map(e => `plan:${e.planId}`);
-
-    const { accessToken, refreshToken } = await generateTokens(
-      user.id,
-      sessionId,
-      [],
-      user.roles,
-      user.name,
-      undefined,
-      entitlementScopes,
-      user.email,
-      clientId ? undefined : "developer"
-    );
-    const refreshTokenHash = await hashPassword(refreshToken);
-
-    const session = await prisma.$transaction(async (tx) => {
-      // 4. Create session record atomically
-      return await tx.session.create({
-        data: {
-          id: sessionId,
-          userId: user.id,
-          refreshTokenHash,
-          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
-          deviceInfo,
-          ipAddress,
-          riskScore,
-        },
-      });
-    });
-
-    // 4. Cache user profile in Redis for fast /me lookups
-    await redis.setex(`hub:user:${user.id}:profile`, 3600, JSON.stringify({
-      id: user.id,
-      email: user.email,
-      emailVerified: user.emailVerified,
-      roles: user.roles,
-    }));
-
-    AuditService.log({
-      userId: user.id,
-      action: "LOGIN",
-      status: "SUCCESS",
-      ipAddress,
-      deviceInfo,
-      details: { riskScore, sessionId: session.id }
-    });
-
-    // 5. Set Refresh Token in HttpOnly cookie
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      path: "/",
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
-
-    res.set("Cache-Control", "no-store");
-    res.set("Pragma", "no-cache");
-
-    // Trigger Webhook
-    await webhookService.dispatch({
-      event: "login.success",
-      payload: {
-        id: user.id,
-        email: user.email,
-        sessionId,
-        ipAddress: req.ip || "unknown",
-        deviceInfo: String(req.headers["user-agent"] || "unknown")
-      },
-      tenantId: user.tenantId || undefined
-    });
-
-    res.json({
-      message: "Login successful",
-      accessToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        emailVerified: user.emailVerified,
-        roles: user.roles,
-        sid: sessionId,
-      },
-    });
+    const body = await issueLoginSession(req, res, user, { clientId, riskScore, method: "password" });
+    res.json(body);
   } catch (error) {
     next(error);
   }
@@ -467,11 +380,17 @@ export const logout = async (req: Request, res: Response, next: NextFunction): P
 
         const sessionId = payload.sid as string | undefined;
         if (sessionId) {
-          await prisma.session.deleteMany({
+          const result = await prisma.session.deleteMany({
             where: { id: sessionId, userId: payload.sub },
           });
+          if (result.count > 0) {
+            webhookService.emitForUser(payload.sub, "session.revoked", { sessionId, reason: "logout", count: result.count });
+          }
         } else {
-          await prisma.session.deleteMany({ where: { userId: payload.sub } });
+          const result = await prisma.session.deleteMany({ where: { userId: payload.sub } });
+          if (result.count > 0) {
+            webhookService.emitForUser(payload.sub, "session.revoked", { sessionId: null, reason: "logout", count: result.count });
+          }
         }
       }
     } catch {
@@ -507,6 +426,13 @@ export const refresh = async (req: Request, res: Response, next: NextFunction): 
       return;
     }
 
+    // An access token carries the same sid; refusing it here keeps a leaked
+    // access token from tripping the replay check and revoking every session.
+    if (payload.type !== "refresh") {
+      res.status(401).json({ error: "Invalid or expired refresh token" });
+      return;
+    }
+
     const userId = payload.sub;
     const sessionId = payload.sid as string | undefined;
 
@@ -532,7 +458,8 @@ export const refresh = async (req: Request, res: Response, next: NextFunction): 
     const isValidHash = await verifyPasswordCrypto(oldSession.refreshTokenHash, oldRefreshToken);
     if (!isValidHash) {
       logger.warn({ userId, sessionId }, "refresh_token_replay_detected");
-      await prisma.session.deleteMany({ where: { userId } });
+      const revoked = await prisma.session.deleteMany({ where: { userId } });
+      webhookService.emitForUser(userId, "session.revoked", { sessionId: null, reason: "refresh_token_reuse", count: revoked.count });
 
       AuditService.log({
         userId,
@@ -615,7 +542,10 @@ export const revokeToken = async (req: Request, res: Response, next: NextFunctio
       const payload = await verifyToken(token);
 
       if (payload.sid && payload.type === "refresh") {
-        await prisma.session.deleteMany({ where: { id: payload.sid as string } });
+        const revoked = await prisma.session.deleteMany({ where: { id: payload.sid as string } });
+        if (revoked.count > 0) {
+          webhookService.emitForUser(payload.sub, "session.revoked", { sessionId: payload.sid, reason: "token_revoked", count: revoked.count });
+        }
 
         AuditService.log({
           userId: payload.sub,
@@ -645,6 +575,10 @@ export const introspectToken = async (req: Request, res: Response, next: NextFun
 
     try {
       const payload = await verifyToken(token);
+      if (payload.type === "mfa_pending") {
+        res.json({ active: false });
+        return;
+      }
       res.json({
         active: true,
         sub: payload.sub,
@@ -689,10 +623,15 @@ export const sendVerificationEmail = async (req: Request, res: Response, next: N
     const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3001";
     const verifyUrl = `${frontendUrl}/verify-email?token=${token}`;
 
+    const tenant = (user.tenantId
+      ? await prisma.tenant.findUnique({ where: { id: user.tenantId } })
+      : null) as MailTenant | null;
+
     await sendMail({
       to: user.email,
-      subject: "Verify your email — AuthHub",
+      subject: `Verify your email — ${brandName(tenant)}`,
       html: buildVerificationEmail(verifyUrl),
+      tenant,
     });
 
     res.json({ message: "Verification email sent. Please check your inbox." });
@@ -771,11 +710,25 @@ export const forgotPassword = async (req: Request, res: Response, next: NextFunc
     const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3001";
     const resetUrl = `${frontendUrl}/reset-password?token=${token}`;
 
-    await sendMail({
-      to: user.email,
-      subject: "Reset your password — AuthHub",
-      html: buildPasswordResetEmail(resetUrl),
-    });
+    const tenant = (user.tenantId
+      ? await prisma.tenant.findUnique({ where: { id: user.tenantId } })
+      : null) as MailTenant | null;
+
+    try {
+      await sendMail({
+        to: user.email,
+        subject: `Reset your password — ${brandName(tenant)}`,
+        html: buildPasswordResetEmail(resetUrl),
+        tenant,
+      });
+    } catch (err) {
+      // Answer exactly as for an unknown email: a 500 here would reveal that
+      // the account exists. The failure is logged for operators instead.
+      logger.error({ err, userId: user.id }, "password_reset_email_failed");
+      await redis.del(`hub:pwd_reset:${token}`);
+      res.json({ message: "If that email exists, a reset link has been sent." });
+      return;
+    }
 
     AuditService.log({
       userId: user.id,
@@ -817,7 +770,10 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
       data: { passwordHash },
     });
 
-    await prisma.session.deleteMany({ where: { userId } });
+    const revoked = await prisma.session.deleteMany({ where: { userId } });
+    if (revoked.count > 0) {
+      webhookService.emitForUser(userId, "session.revoked", { sessionId: null, reason: "password_reset", count: revoked.count });
+    }
     await redis.del(`hub:pwd_reset:${token}`);
     await redis.del(`hub:user:${userId}:profile`);
 
@@ -876,9 +832,12 @@ export const updatePassword = async (req: Request, res: Response, next: NextFunc
     });
 
     // Revoke all other sessions for security on password change
-    await prisma.session.deleteMany({
+    const revoked = await prisma.session.deleteMany({
       where: { userId, id: { not: req.user?.sid } }
     });
+    if (revoked.count > 0) {
+      webhookService.emitForUser(userId, "session.revoked", { sessionId: null, reason: "password_changed", count: revoked.count });
+    }
 
     AuditService.log({
       userId,
@@ -1010,6 +969,7 @@ export const deleteSession = async (req: Request, res: Response, next: NextFunct
     await prisma.session.delete({
       where: { id: targetSid }
     });
+    webhookService.emitForUser(userId, "session.revoked", { sessionId: targetSid, reason: "user_revoked", count: 1 });
 
     AuditService.log({
       userId,
@@ -1053,6 +1013,10 @@ export const revokeOtherSessions = async (req: Request, res: Response, next: Nex
         id: { not: currentSid }
       }
     });
+
+    if (result.count > 0) {
+      webhookService.emitForUser(userId, "session.revoked", { sessionId: null, reason: "user_revoked_others", count: result.count });
+    }
 
     AuditService.log({
       userId,

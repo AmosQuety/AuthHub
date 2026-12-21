@@ -1,12 +1,13 @@
 import { Request, Response, NextFunction } from "express";
-import { createRequire } from "module";
-const require = createRequire(import.meta.url);
-const otplib = require("otplib");
-const authenticator = otplib.authenticator || otplib.default?.authenticator || otplib;
+import { generateTotpSecret, verifyTotpCode, totpKeyUri } from "../../core/totp.js";
 
 import * as qrcode from "qrcode";
 import prisma from "../../db/client.js";
 import { verifyMfaToken, generateTokens, hashPassword } from "../../core/crypto.js";
+import { webhookService } from "../../services/webhook.service.js";
+import { AuditService } from "../../core/audit.js";
+import { issueLoginSession } from "../auth/session.js";
+import { readMfaToken, consumeMfaToken, mfaTokenFrom, sendEmailCode, verifyEmailCode, type MfaContext } from "./stepUp.js";
 
 // --- ENROLL TOTP ---
 export const enrollTotp = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -17,10 +18,8 @@ export const enrollTotp = async (req: Request, res: Response, next: NextFunction
             return;
         }
 
-        console.log("MFA: Starting enrollment for user", userId);
         const user = await prisma.user.findUnique({ where: { id: userId } });
         if (!user || !user.email) {
-            console.error("MFA: User or email not found", userId);
             res.status(404).json({ error: "User or email not found" });
             return;
         }
@@ -37,17 +36,9 @@ export const enrollTotp = async (req: Request, res: Response, next: NextFunction
             return;
         }
 
-        // Generate Secret
-        console.log("MFA: Using authenticator:", !!authenticator, typeof authenticator);
-        const secret = authenticator.generateSecret();
-        console.log("MFA: Generated secret", !!secret);
-        
-        // Manually construct OTP Auth URL to avoid keyuri function issues
-        const otpauthUrl = `otpauth://totp/${encodeURIComponent(appName)}:${encodeURIComponent(user.email)}?secret=${secret}&issuer=${encodeURIComponent(appName)}`;
-        console.log("MFA: Generated OTP Auth URL manually");
-        
+        const secret = generateTotpSecret();
+        const otpauthUrl = totpKeyUri(secret, user.email, appName);
         const qrCodeDataUri = await qrcode.toDataURL(otpauthUrl);
-        console.log("MFA: Generated QR Code URI", !!qrCodeDataUri);
 
         // Save un-enabled secret
         if (existingMfa) {
@@ -105,7 +96,7 @@ export const verifyTotp = async (req: Request, res: Response, next: NextFunction
             return;
         }
 
-        const isValid = authenticator.verify({ token: code, secret: mfa.secret });
+        const isValid = verifyTotpCode(mfa.secret, code);
 
         if (!isValid) {
             res.status(400).json({ error: "Invalid TOTP code." });
@@ -118,90 +109,128 @@ export const verifyTotp = async (req: Request, res: Response, next: NextFunction
             data: { enabled: true }
         });
 
+        webhookService.emitForUser(userId, "mfa.enabled", { method: "totp" });
+
         res.json({ message: "TOTP successfully enabled." });
     } catch (error) {
         next(error);
     }
 };
 
+// ---------------------------------------------------------------------------
+// Second step of sign-in. Each endpoint takes the mfa_token returned by
+// /auth/login (or a social sign-in) and, on success, issues the same session
+// and response body as a normal login.
+// ---------------------------------------------------------------------------
+
+const loadChallengeUser = (userId: string) =>
+    prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, name: true, emailVerified: true, roles: true, tenantId: true },
+    });
+
+const finishMfaLogin = async (req: Request, res: Response, ctx: MfaContext, method: "totp" | "email_code") => {
+    const user = await loadChallengeUser(ctx.userId);
+    if (!user) {
+        res.status(401).json({ error: "Invalid MFA token" });
+        return;
+    }
+    if (!(await consumeMfaToken(ctx))) {
+        res.status(401).json({ error: "Invalid or expired MFA token" });
+        return;
+    }
+    const body = await issueLoginSession(req, res, user, {
+        clientId: ctx.clientId,
+        riskScore: ctx.riskScore,
+        method,
+        factors: ["password", method],
+    });
+    res.json(body);
+};
+
+const readContext = async (req: Request, res: Response): Promise<MfaContext | null> => {
+    try {
+        return await readMfaToken(mfaTokenFrom(req));
+    } catch {
+        res.status(401).json({ error: "Invalid or expired MFA token" });
+        return null;
+    }
+};
+
 // --- CHALLENGE TOTP (DURING LOGIN) ---
 export const challengeTotp = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-        const { mfa_token, code } = req.body;
-
-        if (!mfa_token || !code) {
+        const { code } = req.body;
+        if (!mfaTokenFrom(req) || !code) {
             res.status(400).json({ error: "mfa_token and code are required" });
             return;
         }
 
-        // 1. Verify the temporary 5-min MFA token
-        let payload;
-        try {
-            payload = await verifyMfaToken(mfa_token);
-        } catch (e) {
-            res.status(401).json({ error: "Invalid or expired MFA token" });
-            return;
-        }
+        const ctx = await readContext(req, res);
+        if (!ctx) return;
 
-        const userId = payload.sub;
-        if (!userId) {
-            res.status(401).json({ error: "Invalid MFA token payload" });
-            return;
-        }
-
-        // 2. Load standard TOTP configuration
         const mfa = await prisma.mfaMethod.findFirst({
-            where: { userId, type: "totp", enabled: true }
+            where: { userId: ctx.userId, type: "totp", enabled: true }
         });
-
         if (!mfa) {
             res.status(400).json({ error: "TOTP not enabled for this user" });
             return;
         }
 
-        // 3. Verify Code
-        const isValid = authenticator.verify({ token: code, secret: mfa.secret });
-
+        const isValid = verifyTotpCode(mfa.secret, code);
         if (!isValid) {
+            AuditService.log({ userId: ctx.userId, action: "MFA_CHALLENGE", status: "FAILURE", ipAddress: req.ip || "unknown", details: { method: "totp" } });
             res.status(400).json({ error: "Invalid TOTP code" });
             return;
         }
 
-        // 4. Success! Issue standard tokens (same logic as end of /login)
-        const sessionId = crypto.randomUUID();
+        await finishMfaLogin(req, res, ctx, "totp");
+    } catch (error) {
+        next(error);
+    }
+};
 
-        const entitlements = await prisma.entitlement.findMany({
-            where: { userId, status: "active" },
-            select: { planId: true },
-        });
-        const entitlementScopes = entitlements.map(e => `plan:${e.planId}`);
+// --- EMAILED CODE (fallback when the user has no authenticator app or passkey) ---
+export const sendEmailChallenge = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const ctx = await readContext(req, res);
+        if (!ctx) return;
 
-        const { accessToken, refreshToken } = await generateTokens(userId, sessionId, [], undefined, undefined, undefined, entitlementScopes);
-        const refreshTokenHash = await hashPassword(refreshToken);
+        if (!ctx.methods.includes("email_code")) {
+            res.status(400).json({ error: "Email codes are not available for this sign-in" });
+            return;
+        }
 
-        const session = await prisma.session.create({
-            data: {
-                id: sessionId,
-                userId,
-                refreshTokenHash,
-                expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
-                deviceInfo: req.headers["user-agent"] || "unknown",
-                ipAddress: req.ip || "unknown",
-            },
-        });
+        await sendEmailCode(ctx);
+        res.json({ message: "We sent a sign-in code to your email." });
+    } catch (error) {
+        next(error);
+    }
+};
 
-        res.cookie("refreshToken", refreshToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "strict",
-            maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-        });
+export const challengeEmail = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const { code } = req.body;
+        if (!mfaTokenFrom(req) || !code) {
+            res.status(400).json({ error: "mfa_token and code are required" });
+            return;
+        }
 
-        res.json({
-            access_token: accessToken,
-            token_type: "Bearer",
-            expires_in: 900,
-        });
+        const ctx = await readContext(req, res);
+        if (!ctx) return;
+
+        if (!ctx.methods.includes("email_code")) {
+            res.status(400).json({ error: "Email codes are not available for this sign-in" });
+            return;
+        }
+
+        if (!(await verifyEmailCode(ctx, String(code)))) {
+            AuditService.log({ userId: ctx.userId, action: "MFA_CHALLENGE", status: "FAILURE", ipAddress: req.ip || "unknown", details: { method: "email_code" } });
+            res.status(400).json({ error: "Invalid or expired code" });
+            return;
+        }
+
+        await finishMfaLogin(req, res, ctx, "email_code");
     } catch (error) {
         next(error);
     }

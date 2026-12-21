@@ -6,6 +6,7 @@ import {
     verifyAuth,
 } from "./controller.js";
 import { authenticate } from "../../middlewares/authenticate.js";
+import { mfaChallengeLimiter } from "../../middlewares/rateLimiter.js";
 
 const router = Router();
 
@@ -14,9 +15,10 @@ const router = Router();
 router.post("/register/options", authenticate, getRegistrationOptions);
 router.post("/register/verify", authenticate, verifyRegistration);
 
-// --- Authentication (Login without Password) ---
-// Public route replacing traditional /login
+// --- Authentication ---
+// Public. Send { email } for passwordless sign-in, or { mfa_token } to use a
+// passkey as the second step after a password or social sign-in.
 router.post("/auth/options", getAuthOptions);
-router.post("/auth/verify", verifyAuth);
+router.post("/auth/verify", mfaChallengeLimiter, verifyAuth);
 
 export default router;

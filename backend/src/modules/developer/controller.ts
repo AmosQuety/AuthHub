@@ -3,6 +3,7 @@ import prisma from "../../db/client.js";
 import { subDays, startOfDay } from "date-fns";
 import { hashPassword, encryptSymmetric } from "../../core/crypto.js";
 import { randomBytes } from "crypto";
+import { WEBHOOK_EVENTS, PORTAL_WEBHOOK_DESCRIPTION } from "../../services/webhook.service.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -17,6 +18,68 @@ function slugify(str: string): string {
 function generateTenantSlug(name: string): string {
     const suffix = randomBytes(6).toString("base64url").slice(0, 8);
     return `${slugify(name)}_${suffix}`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tenant webhook helpers
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** https:// only, except http://localhost and 127.0.0.1 outside production for local testing. */
+export function isAllowedWebhookUrl(raw: string): boolean {
+    let url: URL;
+    try {
+        url = new URL(raw);
+    } catch {
+        return false;
+    }
+    if (url.protocol === "https:") return true;
+    const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    return url.protocol === "http:" && local && process.env.NODE_ENV !== "production";
+}
+
+/** Creates, updates or removes the tenant's Developer Portal webhook endpoint. */
+async function setPortalWebhook(tx: any, tenant: { id: string; webhookSecret: string | null }, url: string | null) {
+    const existing = await tx.webhookEndpoint.findFirst({
+        where: { tenantId: tenant.id, description: PORTAL_WEBHOOK_DESCRIPTION },
+    });
+    if (!url) {
+        if (existing) await tx.webhookEndpoint.delete({ where: { id: existing.id } });
+        return;
+    }
+    let secret = tenant.webhookSecret;
+    if (!secret) {
+        secret = randomBytes(20).toString("hex");
+        await tx.tenant.update({ where: { id: tenant.id }, data: { webhookSecret: secret } });
+    }
+    if (existing) {
+        await tx.webhookEndpoint.update({
+            where: { id: existing.id },
+            data: { url, secret, events: [...WEBHOOK_EVENTS], isActive: true },
+        });
+    } else {
+        await tx.webhookEndpoint.create({
+            data: { tenantId: tenant.id, url, secret, events: [...WEBHOOK_EVENTS], description: PORTAL_WEBHOOK_DESCRIPTION },
+        });
+    }
+}
+
+/**
+ * Prepares tenants for the Developer Portal: adds the portal webhook URL and
+ * drops the encrypted SMTP password, which never leaves the server.
+ */
+async function withWebhookUrls<T extends { id: string; smtpPassHash?: string | null }>(tenants: T[]) {
+    const endpoints = tenants.length
+        ? await prisma.webhookEndpoint.findMany({
+            where: { tenantId: { in: tenants.map((t) => t.id) }, description: PORTAL_WEBHOOK_DESCRIPTION },
+            select: { tenantId: true, url: true },
+        })
+        : [];
+    const urlByTenant = new Map(endpoints.map((e) => [e.tenantId, e.url]));
+    return tenants.map(({ smtpPassHash, ...rest }) => ({
+        ...rest,
+        hasSmtpPassword: !!smtpPassHash,
+        webhookUrl: urlByTenant.get(rest.id) ?? null,
+    }));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -123,7 +186,9 @@ export const listClients = async (req: Request, res: Response, next: NextFunctio
                 createdAt: true,
             }
         });
-        res.json({ clients });
+        const tenants = await withWebhookUrls(clients.map((c) => c.tenant).filter((t): t is NonNullable<typeof t> => !!t));
+        const byId = new Map(tenants.map((t) => [t.id, t]));
+        res.json({ clients: clients.map((c) => ({ ...c, tenant: c.tenant ? byId.get(c.tenant.id) ?? null : null })) });
     } catch (error) {
         next(error);
     }
@@ -225,7 +290,6 @@ export const updateTenant = async (req: Request, res: Response, next: NextFuncti
         if (logoUrl !== undefined) updateData.logoUrl = logoUrl || null;
         if (primaryColor !== undefined) updateData.primaryColor = primaryColor || null;
         if (emailFrom !== undefined) updateData.emailFrom = emailFrom || null;
-        if (webhookUrl !== undefined) updateData.webhookUrl = webhookUrl || null;
         
         if (smtpHost !== undefined) updateData.smtpHost = smtpHost || null;
         if (smtpPort !== undefined) updateData.smtpPort = smtpPort ? Number(smtpPort) : null;
@@ -236,12 +300,32 @@ export const updateTenant = async (req: Request, res: Response, next: NextFuncti
             updateData.smtpPassHash = encryptSymmetric(smtpPass);
         }
 
-        const updatedTenant = await prisma.tenant.update({
-            where: { id: client.tenantId },
-            data: updateData
+        // The webhook URL is not a tenant column: it is the tenant's Developer
+        // Portal webhook endpoint, signed with the tenant's webhook secret.
+        let normalizedWebhookUrl: string | null | undefined = undefined;
+        if (webhookUrl !== undefined) {
+            const trimmed = typeof webhookUrl === "string" ? webhookUrl.trim() : "";
+            if (trimmed && !isAllowedWebhookUrl(trimmed)) {
+                res.status(400).json({ error: "Webhook URL must be a valid https:// address" });
+                return;
+            }
+            normalizedWebhookUrl = trimmed || null;
+        }
+
+        const tenantId = client.tenantId;
+        const updatedTenant = await prisma.$transaction(async (tx) => {
+            const tenant = await tx.tenant.update({
+                where: { id: tenantId },
+                data: updateData
+            });
+            if (normalizedWebhookUrl !== undefined) {
+                await setPortalWebhook(tx, tenant, normalizedWebhookUrl);
+            }
+            return tenant;
         });
 
-        res.json({ message: "Tenant configuration updated successfully", tenant: updatedTenant });
+        const [view] = await withWebhookUrls([updatedTenant]);
+        res.json({ message: "Tenant configuration updated successfully", tenant: view });
     } catch (error) {
         next(error);
     }

@@ -4,12 +4,12 @@ import app from "../index.js";
 import prisma from "../db/client.js";
 import redis from "../db/redis.js";
 import { hashPassword } from "../core/crypto.js";
+import { sendMail } from "../core/mailer.js";
 
 // Mock nodemailer so no real emails fire during tests
-vi.mock("../../core/mailer.js", () => ({
+vi.mock("../core/mailer.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/mailer.js")>()),
   sendMail: vi.fn().mockResolvedValue(undefined),
-  buildVerificationEmail: vi.fn().mockReturnValue("<html>verify</html>"),
-  buildPasswordResetEmail: vi.fn().mockReturnValue("<html>reset</html>"),
 }));
 
 // ---------------------------------------------------------------------------
@@ -275,5 +275,17 @@ describe("POST /api/v1/auth/forgot-password", () => {
       .post("/api/v1/auth/forgot-password")
       .send({ email });
     expect(res2.status).toBe(200);
+  });
+
+  it("still returns 200 when the email cannot be sent, so the answer never reveals an account", async () => {
+    const email = testEmail();
+    await registerUser(email);
+    vi.mocked(sendMail).mockRejectedValueOnce(new Error("SMTP down"));
+
+    const res = await request(app)
+      .post("/api/v1/auth/forgot-password")
+      .send({ email });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe("If that email exists, a reset link has been sent.");
   });
 });

@@ -186,9 +186,43 @@ export const authorize = async (req: Request, res: Response, next: NextFunction)
   }
 };
 
+/** Reads `Authorization: Basic` client credentials. Returns null when absent. */
+export function parseBasicClientAuth(header: string | undefined): { clientId: string; clientSecret: string } | null | "malformed" {
+  if (!header || !/^basic /i.test(header)) return null;
+  try {
+    const decoded = Buffer.from(header.slice(6).trim(), "base64").toString("utf8");
+    const sep = decoded.indexOf(":");
+    if (sep <= 0) return "malformed";
+    // Both parts are form-urlencoded before base64 (RFC 6749 §2.3.1).
+    const clientId = decodeURIComponent(decoded.slice(0, sep).replace(/\+/g, " "));
+    const clientSecret = decodeURIComponent(decoded.slice(sep + 1).replace(/\+/g, " "));
+    return { clientId, clientSecret };
+  } catch {
+    return "malformed";
+  }
+}
+
 export const token = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { grant_type, code, client_id, client_secret, code_verifier, redirect_uri, refresh_token } = req.body;
+    const { grant_type, code, code_verifier, redirect_uri, refresh_token } = req.body;
+
+    // Client authentication: HTTP Basic (client_secret_basic, RFC 6749 §2.3.1)
+    // or form fields (client_secret_post). Using both at once is not allowed.
+    const basic = parseBasicClientAuth(req.headers.authorization);
+    if (basic === "malformed") {
+      res.status(401).set("WWW-Authenticate", 'Basic realm="authhub"').json({ error: "invalid_client" });
+      return;
+    }
+    if (basic && req.body.client_secret) {
+      res.status(400).json({ error: "invalid_request", error_description: "Use only one client authentication method" });
+      return;
+    }
+    if (basic && req.body.client_id && req.body.client_id !== basic.clientId) {
+      res.status(400).json({ error: "invalid_request", error_description: "client_id does not match the Authorization header" });
+      return;
+    }
+    const client_id: string | undefined = basic ? basic.clientId : req.body.client_id;
+    const client_secret: string | undefined = basic ? basic.clientSecret : req.body.client_secret;
 
     if (
       grant_type !== "authorization_code" &&
@@ -330,6 +364,11 @@ export const token = async (req: Request, res: Response, next: NextFunction): Pr
       try {
         payload = await verifyToken(refresh_token);
       } catch {
+        res.status(401).json({ error: "invalid_grant", error_description: "Invalid refresh token" });
+        return;
+      }
+
+      if (payload.type !== "refresh") {
         res.status(401).json({ error: "invalid_grant", error_description: "Invalid refresh token" });
         return;
       }

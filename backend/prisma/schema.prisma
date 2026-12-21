@@ -39,6 +39,7 @@ model User {
   entitlements   Entitlement[]
   tenant         Tenant?        @relation(fields: [tenantId], references: [id], onDelete: SetNull)
 
+  @@index([tosAcceptedAt], map: "idx_users_tos_accepted")
   @@map("users")
 }
 
@@ -128,7 +129,7 @@ model Tenant {
   name          String
   clientId      String?       @unique @map("client_id")       // e.g. 'xemora_aB3kP9mNqR'
   ownerId       String?       @map("owner_id") @db.Uuid
-  owner         User?         @relation("TenantOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  owner         User?         @relation("TenantOwner", fields: [ownerId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   customDomain  String?       @unique @map("custom_domain")   // e.g. 'auth.xemora.com'
   logoUrl       String?       @map("logo_url")
   primaryColor  String?       @map("primary_color")
@@ -148,6 +149,7 @@ model Tenant {
   clients       OAuthClient[]
   users         User[]
 
+  @@index([ownerId], map: "idx_tenants_owner_id")
   @@map("tenants")
 }
 

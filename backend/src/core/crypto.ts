@@ -31,12 +31,39 @@ export const verifyPassword = async (hash: string, plain: string): Promise<boole
 };
 
 // --- Symmetric Encryption (AES-256-GCM) ---
-// For storing reversible secrets like SMTP passwords.
-const SYMMETRIC_KEY = process.env.ENCRYPTION_KEY || crypto.randomUUID().replace(/-/g, "").padEnd(32, "0").slice(0, 32);
+// For storing reversible secrets like tenant SMTP passwords.
+//
+// ENCRYPTION_KEY must stay the same across restarts, or every stored secret
+// becomes unreadable. Accepted formats:
+//   - 64 hex characters (32 random bytes), e.g. `openssl rand -hex 32`
+//   - exactly 32 characters (used as-is, the original format)
+//   - anything else is stretched to 32 bytes with SHA-256
+// Without it, a random per-process key is used outside production (with a
+// warning), and encryption is refused in production.
+let _symmetricKey: Buffer | null = null;
+
+const getSymmetricKey = (): Buffer => {
+  if (_symmetricKey) return _symmetricKey;
+  const raw = process.env.ENCRYPTION_KEY;
+  if (!raw) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("ENCRYPTION_KEY is not defined. Set a stable 32-byte key (openssl rand -hex 32).");
+    }
+    console.warn("[crypto] ENCRYPTION_KEY is not set; using a temporary key. Encrypted values will not survive a restart.");
+    _symmetricKey = crypto.randomBytes(32);
+  } else if (/^[0-9a-f]{64}$/i.test(raw)) {
+    _symmetricKey = Buffer.from(raw, "hex");
+  } else if (Buffer.byteLength(raw, "utf8") === 32) {
+    _symmetricKey = Buffer.from(raw, "utf8");
+  } else {
+    _symmetricKey = crypto.createHash("sha256").update(raw, "utf8").digest();
+  }
+  return _symmetricKey;
+};
 
 export const encryptSymmetric = (text: string): string => {
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", Buffer.from(SYMMETRIC_KEY), iv);
+  const cipher = crypto.createCipheriv("aes-256-gcm", getSymmetricKey(), iv);
   let encrypted = cipher.update(text, "utf8", "hex");
   encrypted += cipher.final("hex");
   const authTag = cipher.getAuthTag().toString("hex");
@@ -46,7 +73,7 @@ export const encryptSymmetric = (text: string): string => {
 export const decryptSymmetric = (encryptedData: string): string => {
   const [ivHex, authTagHex, encryptedHex] = encryptedData.split(":");
   if (!ivHex || !authTagHex || !encryptedHex) throw new Error("Invalid encrypted format");
-  const decipher = crypto.createDecipheriv("aes-256-gcm", Buffer.from(SYMMETRIC_KEY), Buffer.from(ivHex, "hex"));
+  const decipher = crypto.createDecipheriv("aes-256-gcm", getSymmetricKey(), Buffer.from(ivHex, "hex"));
   decipher.setAuthTag(Buffer.from(authTagHex, "hex"));
   let decrypted = decipher.update(encryptedHex, "hex", "utf8");
   decrypted += decipher.final("utf8");
@@ -91,6 +118,49 @@ export const getPublicJwk = async () => {
   const jwk = await jose.exportJWK(key);
   const kid = await getKeyId();
   return { ...jwk, kid };
+};
+
+// --- Signing key rotation ---
+// To rotate keys without signing everyone out:
+//   1. Move the current JWT_PUBLIC_KEY into JWT_PREVIOUS_PUBLIC_KEYS.
+//   2. Set the new JWT_PRIVATE_KEY / JWT_PUBLIC_KEY pair and deploy.
+//   3. After the longest token lifetime (7 days for refresh tokens), remove
+//      the old key from JWT_PREVIOUS_PUBLIC_KEYS.
+// Tokens signed with a previous key keep verifying, and the JWKS endpoint
+// publishes every key so resource servers can verify them too.
+// Several previous keys can be given, separated by "|".
+let _previousJwks: jose.JWK[] | null = null;
+
+const getPreviousPublicJwks = async (): Promise<jose.JWK[]> => {
+  if (_previousJwks) return _previousJwks;
+  const raw = process.env.JWT_PREVIOUS_PUBLIC_KEYS?.replace(/\\n/g, "\n") ?? "";
+  const currentKid = await getKeyId();
+  const jwks: jose.JWK[] = [];
+  for (const pem of raw.split("|").map((p) => p.trim()).filter(Boolean)) {
+    const key = await jose.importSPKI(pem, "RS256");
+    const jwk = await jose.exportJWK(key);
+    const kid = await jose.calculateJwkThumbprint(jwk, "sha256");
+    if (kid === currentKid || jwks.some((k) => k.kid === kid)) continue;
+    jwks.push({ ...jwk, kid });
+  }
+  _previousJwks = jwks;
+  return jwks;
+};
+
+/** Every public key that tokens may be signed with: the current key first, then previous ones. */
+export const getPublicJwks = async (): Promise<jose.JWK[]> => {
+  return [await getPublicJwk(), ...(await getPreviousPublicJwks())].map((jwk) => ({
+    ...jwk,
+    use: "sig",
+    alg: "RS256",
+  }));
+};
+
+let _keySet: ReturnType<typeof jose.createLocalJWKSet> | null = null;
+const getVerificationKeySet = async () => {
+  if (_keySet) return _keySet;
+  _keySet = jose.createLocalJWKSet({ keys: await getPublicJwks() });
+  return _keySet;
 };
 
 // Generates a short-lived access token and a rotating refresh token.
@@ -157,8 +227,14 @@ export const generateTokens = async (
 };
 
 export const verifyToken = async (token: string) => {
-  const key = await getPublicKey();
-  const { payload } = await jose.jwtVerify(token, key);
+  const { kid } = jose.decodeProtectedHeader(token);
+  if (!kid) {
+    // Tokens issued before kid headers were added: verify with the current key.
+    const key = await getPublicKey();
+    const { payload } = await jose.jwtVerify(token, key, { algorithms: ["RS256"] });
+    return payload;
+  }
+  const { payload } = await jose.jwtVerify(token, await getVerificationKeySet(), { algorithms: ["RS256"] });
   return payload;
 };
 
@@ -215,15 +291,30 @@ export const generateIdToken = async (
 
 // --- MFA Tokens ---
 
-export const generateMfaToken = async (userId: string) => {
+/**
+ * Short-lived token proving the first factor passed. It carries the sign-in
+ * context (tenant client_id, risk score, allowed second factors) so the
+ * second step finishes the same sign-in. It is never accepted as a Bearer token.
+ */
+export const generateMfaToken = async (
+  userId: string,
+  context: { clientId?: string; riskScore?: number; methods?: string[] } = {}
+) => {
   const key = await getPrivateKey();
   const kid = await getKeyId();
   const issuer = process.env.BASE_URL || "http://localhost:3000";
 
-  return await new jose.SignJWT({ sub: userId, type: "mfa_pending" })
+  return await new jose.SignJWT({
+    sub: userId,
+    type: "mfa_pending",
+    ...(context.clientId ? { cid: context.clientId } : {}),
+    risk: context.riskScore ?? 0,
+    methods: context.methods ?? [],
+  })
     .setProtectedHeader({ alg: "RS256", kid })
     .setIssuer(issuer)
     .setIssuedAt()
+    .setJti(crypto.randomUUID())
     .setExpirationTime("5m") // Very short-lived
     .sign(key);
 };
