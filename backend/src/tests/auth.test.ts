@@ -169,11 +169,16 @@ describe("GET /api/v1/auth/google/callback", () => {
       throw new Error(`Unexpected fetch URL: ${url}`);
     }) as unknown as ReturnType<typeof vi.spyOn>;
 
-    const state = Buffer.from(JSON.stringify({ mode: "login" })).toString("base64url");
+    // Start the sign-in to get a real state and its browser cookie.
+    process.env.GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "test-google-client";
+    const start = await request(app).get("/api/v1/auth/google").redirects(0);
+    const state = new URL(String(start.headers.location)).searchParams.get("state")!;
+    const stateCookie = ([] as string[]).concat(start.headers["set-cookie"] ?? []).find((c) => c.startsWith("hub_oauth_state="))!.split(";")[0];
 
     const res = await request(app)
       .get("/api/v1/auth/google/callback")
       .query({ code: "test-code", state })
+      .set("Cookie", stateCookie)
       .redirects(0);
 
     expect(res.status).toBe(302);

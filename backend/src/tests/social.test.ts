@@ -87,7 +87,8 @@ describe("linking a provider", () => {
   it("gives a one-time address that starts linking for the signed-in user", async () => {
     const res = await request(app).post("/api/v1/auth/google/link").set("Authorization", `Bearer ${accessToken}`);
     expect(res.status).toBe(200);
-    const url = new URL(res.body.url);
+    // Vitest sets BASE_URL to "/", so read the address relative to a dummy origin.
+    const url = new URL(res.body.url, "http://localhost");
     expect(url.pathname).toBe("/api/v1/auth/google");
 
     const go = await request(app).get(`${url.pathname}${url.search}`);
@@ -103,7 +104,7 @@ describe("linking a provider", () => {
 
   it("does not accept a Google ticket for GitHub", async () => {
     const res = await request(app).post("/api/v1/auth/google/link").set("Authorization", `Bearer ${accessToken}`);
-    const ticket = new URL(res.body.url).searchParams.get("link_ticket");
+    const ticket = new URL(res.body.url, "http://localhost").searchParams.get("link_ticket");
     const go = await request(app).get(`/api/v1/auth/github?link_ticket=${encodeURIComponent(ticket!)}`);
     expect(go.headers.location).toMatch(/error=link_expired/);
   });

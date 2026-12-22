@@ -11,7 +11,8 @@ function slugify(str: string): string {
 }
 
 const FRONTEND_URL = process.env.CLIENT_URL || process.env.FRONTEND_URL || "http://localhost:3001";
-const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
+// No trailing slash, so a BASE_URL set as "https://host/" does not give "//api".
+const BASE_URL = (process.env.BASE_URL || "http://localhost:3000").replace(/\/+$/, "");
 const GOOGLE_CALLBACK_URL = process.env.GOOGLE_CALLBACK_URL || `${BASE_URL}/api/v1/auth/google/callback`;
 const GITHUB_CALLBACK_URL = process.env.GITHUB_CALLBACK_URL || `${BASE_URL}/api/v1/auth/github/callback`;
 
