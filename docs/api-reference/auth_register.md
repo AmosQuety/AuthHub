@@ -39,7 +39,7 @@ Responses
 
 Implementation notes
 
-- Source: [backend/src/docs/openapi.ts](backend/src/docs/openapi.ts) and registration logic in `backend/src/modules/auth/controller.ts`.
+- Source: [backend/src/docs/openapi.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/docs/openapi.ts) and registration logic in `backend/src/modules/auth/controller.ts`.
 - Password hashing: `backend/src/core/crypto.ts` using Argon2 and `ARGON2_PEPPER`.
 - Post-create actions: send verification email (if tenant smtp configured), create initial audit log, optional tenant auto-provisioning in social flows.
 

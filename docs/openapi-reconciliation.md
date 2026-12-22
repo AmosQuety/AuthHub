@@ -46,6 +46,6 @@ Token response format
 
 Sources
 
-- [backend/src/docs/openapi.ts](backend/src/docs/openapi.ts)
-- [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
-- [backend/src/modules/oidc/controller.ts](backend/src/modules/oidc/controller.ts)
+- [backend/src/docs/openapi.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/docs/openapi.ts)
+- [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)
+- [backend/src/modules/oidc/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oidc/controller.ts)

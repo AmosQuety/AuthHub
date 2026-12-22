@@ -34,5 +34,5 @@ Related pages
 
 Source
 
-- [backend/src/modules/webhooks/controller.ts](backend/src/modules/webhooks/controller.ts)
-- [backend/src/modules/billing/webhook.ts](backend/src/modules/billing/webhook.ts)
+- [backend/src/modules/webhooks/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/webhooks/controller.ts)
+- [backend/src/modules/billing/webhook.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/billing/webhook.ts)

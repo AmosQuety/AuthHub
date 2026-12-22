@@ -47,10 +47,10 @@ Request lifecycle (example: authorization code flow)
 
 Source code references
 
-- [backend/src/index.ts](backend/src/index.ts)
-- [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
-- [backend/src/core/crypto.ts](backend/src/core/crypto.ts)
-- [backend/prisma/schema.prisma](backend/prisma/schema.prisma)
+- [backend/src/index.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/index.ts)
+- [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)
+- [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts)
+- [backend/prisma/schema.prisma](https://github.com/AmosQuety/AuthHub/blob/main/backend/prisma/schema.prisma)
 
 Diagrams
 

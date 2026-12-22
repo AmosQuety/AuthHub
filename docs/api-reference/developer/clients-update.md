@@ -72,4 +72,4 @@ Related endpoints
 
 Source
 
-- [backend/src/modules/developer/controller.ts](backend/src/modules/developer/controller.ts)
+- [backend/src/modules/developer/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/developer/controller.ts)

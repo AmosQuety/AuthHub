@@ -28,4 +28,4 @@ Security notes
 
 Source
 
-- [backend/src/modules/observability/controller.ts](backend/src/modules/observability/controller.ts)
+- [backend/src/modules/observability/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/observability/controller.ts)

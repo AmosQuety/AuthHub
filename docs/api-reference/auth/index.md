@@ -23,7 +23,7 @@ Endpoint index
 
 Implementation references
 
-- Router: [backend/src/modules/auth/router.ts](backend/src/modules/auth/router.ts)
-- Controller: [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts)
-- Profile completion: [backend/src/modules/auth/profile.ts](backend/src/modules/auth/profile.ts)
-- Crypto utilities: [backend/src/core/crypto.ts](backend/src/core/crypto.ts)
+- Router: [backend/src/modules/auth/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/router.ts)
+- Controller: [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts)
+- Profile completion: [backend/src/modules/auth/profile.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/profile.ts)
+- Crypto utilities: [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts)

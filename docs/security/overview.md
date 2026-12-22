@@ -45,6 +45,6 @@ Threat model & mitigations
 
 Implementation references
 
-- JWT generation/verification: [backend/src/core/crypto.ts](backend/src/core/crypto.ts)
-- Authorization code lifecycle: [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
-- Social login cookie behavior: [backend/src/modules/auth/social.ts](backend/src/modules/auth/social.ts)
+- JWT generation/verification: [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts)
+- Authorization code lifecycle: [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)
+- Social login cookie behavior: [backend/src/modules/auth/social.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/social.ts)

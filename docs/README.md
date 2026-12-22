@@ -60,11 +60,11 @@ docs/
 ## ⚙️ Core Configuration
 
 The site's navigation is defined in **three places that must currently be kept in sync manually** (a known duplication — consolidating onto one source is worth doing, but out of scope here):
-1. [`sidebar.yaml`](../sidebar.yaml) / [`navigation.yaml`](../navigation.yaml) at the repo root — the nominal source spec.
+1. [`sidebar.yaml`](https://github.com/AmosQuety/AuthHub/blob/main/sidebar.yaml) / [`navigation.yaml`](https://github.com/AmosQuety/AuthHub/blob/main/navigation.yaml) at the repo root — the nominal source spec.
 2. `sidebarStructure` — a JS array near the bottom of `docs/index.html`, explicitly commented as "a hardcoded representation of sidebar.yaml." This is what the live site actually renders; the two files above have no runtime effect on their own.
 3. [`docs/navigation.md`](navigation.md) — the human-readable IA reference for people browsing the repo.
 
-[`redocly.yaml`](../redocly.yaml) at the repo root is unrelated to the three files above — it exists only to drive `redocly lint` in CI, which validates the OpenAPI document served live by the backend at `/api/v1/docs/openapi.json`. It is **not** used to build or host this site — the wider navbar/sidebar/search/versions config style Redocly supports elsewhere describes a separate, paid Redocly Reunite portal product that this project does not run.
+[`redocly.yaml`](https://github.com/AmosQuety/AuthHub/blob/main/redocly.yaml) at the repo root is unrelated to the three files above — it exists only to drive `redocly lint` in CI, which validates the OpenAPI document served live by the backend at `/api/v1/docs/openapi.json`. It is **not** used to build or host this site — the wider navbar/sidebar/search/versions config style Redocly supports elsewhere describes a separate, paid Redocly Reunite portal product that this project does not run.
 
 ---
 
@@ -91,7 +91,7 @@ redocly lint authhub
 
 ## 🚀 CI/CD & Deployments
 
-The portal employs a zero-touch GitOps deployment loop, defined in [`.github/workflows/docs.yml`](../.github/workflows/docs.yml):
+The portal employs a zero-touch GitOps deployment loop, defined in [`.github/workflows/docs.yml`](https://github.com/AmosQuety/AuthHub/blob/main/.github/workflows/docs.yml):
 * Every commit pushed to `main` that touches `docs/**` (or the workflow/config files) triggers the workflow.
 * **Lint Check**: Validates the live OpenAPI document via `redocly lint authhub`.
 * **Link Audit**: Scans and flags broken internal URLs in the built `dist/**/*.html` and `dist/**/*.md` files using `lychee-action`.

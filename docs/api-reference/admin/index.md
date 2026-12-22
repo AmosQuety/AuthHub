@@ -15,7 +15,7 @@ Pages
 
 Source
 
-- [backend/src/modules/admin/router.ts](backend/src/modules/admin/router.ts)
-- [backend/src/modules/admin/controller.ts](backend/src/modules/admin/controller.ts)
-- [backend/src/modules/observability/router.ts](backend/src/modules/observability/router.ts)
-- [backend/src/modules/observability/controller.ts](backend/src/modules/observability/controller.ts)
+- [backend/src/modules/admin/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/admin/router.ts)
+- [backend/src/modules/admin/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/admin/controller.ts)
+- [backend/src/modules/observability/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/observability/router.ts)
+- [backend/src/modules/observability/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/observability/controller.ts)

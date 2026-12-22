@@ -76,4 +76,4 @@ Related endpoints
 
 Source
 
-- [backend/src/modules/auth/profile.ts](backend/src/modules/auth/profile.ts)
+- [backend/src/modules/auth/profile.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/profile.ts)

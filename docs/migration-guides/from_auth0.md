@@ -34,5 +34,5 @@ Security notes
 
 Source references
 
-- Social login implementation: [backend/src/modules/auth/social.ts](backend/src/modules/auth/social.ts)
-- OAuth flows: [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
+- Social login implementation: [backend/src/modules/auth/social.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/social.ts)
+- OAuth flows: [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)

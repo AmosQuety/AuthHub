@@ -85,4 +85,4 @@ Related endpoints
 
 Source
 
-- [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts)
+- [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts)

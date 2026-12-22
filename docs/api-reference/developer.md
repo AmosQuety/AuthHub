@@ -4,6 +4,6 @@ Use the route-level pages in [docs/api-reference/developer/index.md](developer/i
 
 Implementation references
 
-- Router: [backend/src/modules/developer/router.ts](backend/src/modules/developer/router.ts)
-- Controller: [backend/src/modules/developer/controller.ts](backend/src/modules/developer/controller.ts)
-- Crypto utilities: [backend/src/core/crypto.ts](backend/src/core/crypto.ts)
+- Router: [backend/src/modules/developer/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/developer/router.ts)
+- Controller: [backend/src/modules/developer/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/developer/controller.ts)
+- Crypto utilities: [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts)

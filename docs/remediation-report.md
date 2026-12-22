@@ -8,25 +8,25 @@ The current documentation set covers the core identity flows well enough to be u
 
 The source of truth for this report is the runtime code, especially:
 
-- [backend/src/index.ts](backend/src/index.ts)
-- [backend/src/modules/auth/router.ts](backend/src/modules/auth/router.ts)
-- [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts)
-- [backend/src/modules/auth/social.ts](backend/src/modules/auth/social.ts)
-- [backend/src/modules/oauth/router.ts](backend/src/modules/oauth/router.ts)
-- [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
-- [backend/src/modules/oidc/router.ts](backend/src/modules/oidc/router.ts)
-- [backend/src/modules/oidc/controller.ts](backend/src/modules/oidc/controller.ts)
-- [backend/src/modules/admin/router.ts](backend/src/modules/admin/router.ts)
-- [backend/src/modules/admin/controller.ts](backend/src/modules/admin/controller.ts)
-- [backend/src/modules/developer/router.ts](backend/src/modules/developer/router.ts)
-- [backend/src/modules/developer/controller.ts](backend/src/modules/developer/controller.ts)
-- [backend/src/modules/webhooks/router.ts](backend/src/modules/webhooks/router.ts)
-- [backend/src/modules/webhooks/controller.ts](backend/src/modules/webhooks/controller.ts)
-- [backend/src/modules/billing/router.ts](backend/src/modules/billing/router.ts)
-- [backend/src/modules/billing/webhook.ts](backend/src/modules/billing/webhook.ts)
-- [backend/src/modules/observability/router.ts](backend/src/modules/observability/router.ts)
-- [backend/src/modules/observability/controller.ts](backend/src/modules/observability/controller.ts)
-- [backend/src/docs/openapi.ts](backend/src/docs/openapi.ts)
+- [backend/src/index.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/index.ts)
+- [backend/src/modules/auth/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/router.ts)
+- [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts)
+- [backend/src/modules/auth/social.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/social.ts)
+- [backend/src/modules/oauth/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/router.ts)
+- [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)
+- [backend/src/modules/oidc/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oidc/router.ts)
+- [backend/src/modules/oidc/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oidc/controller.ts)
+- [backend/src/modules/admin/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/admin/router.ts)
+- [backend/src/modules/admin/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/admin/controller.ts)
+- [backend/src/modules/developer/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/developer/router.ts)
+- [backend/src/modules/developer/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/developer/controller.ts)
+- [backend/src/modules/webhooks/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/webhooks/router.ts)
+- [backend/src/modules/webhooks/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/webhooks/controller.ts)
+- [backend/src/modules/billing/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/billing/router.ts)
+- [backend/src/modules/billing/webhook.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/billing/webhook.ts)
+- [backend/src/modules/observability/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/observability/router.ts)
+- [backend/src/modules/observability/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/observability/controller.ts)
+- [backend/src/docs/openapi.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/docs/openapi.ts)
 
 ## Missing Documentation
 
@@ -53,7 +53,7 @@ The generated docs cover `register`, `login`, `refresh`, `logout`, and social lo
 - `PUT /api/v1/auth/update-password`
 - `POST /api/v1/auth/verify-password`
 
-Source: [backend/src/modules/auth/router.ts](backend/src/modules/auth/router.ts) and [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts)
+Source: [backend/src/modules/auth/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/router.ts) and [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts)
 
 2. Developer portal docs are incomplete.
 
@@ -65,7 +65,7 @@ The docs currently mention client management and stats, but the runtime supports
 - `POST /api/v1/developer/clients/:id/rotate`
 - `GET /api/v1/developer/stats`
 
-Source: [backend/src/modules/developer/router.ts](backend/src/modules/developer/router.ts) and [backend/src/modules/developer/controller.ts](backend/src/modules/developer/controller.ts)
+Source: [backend/src/modules/developer/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/developer/router.ts) and [backend/src/modules/developer/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/developer/controller.ts)
 
 3. Admin API docs are too high level.
 
@@ -94,7 +94,7 @@ The current admin doc only sketches examples; the runtime exposes a much wider s
 - `GET /api/v1/admin/observability/heatmap`
 - `GET /api/v1/admin/observability/risk-trends`
 
-Source: [backend/src/modules/admin/router.ts](backend/src/modules/admin/router.ts), [backend/src/modules/admin/controller.ts](backend/src/modules/admin/controller.ts), [backend/src/modules/observability/router.ts](backend/src/modules/observability/router.ts), [backend/src/modules/observability/controller.ts](backend/src/modules/observability/controller.ts)
+Source: [backend/src/modules/admin/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/admin/router.ts), [backend/src/modules/admin/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/admin/controller.ts), [backend/src/modules/observability/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/observability/router.ts), [backend/src/modules/observability/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/observability/controller.ts)
 
 4. Webhooks docs need a full operational section.
 
@@ -106,13 +106,13 @@ The generated docs mention webhooks, but the runtime exposes concrete management
 - `GET /api/v1/webhooks/mgmt/:id/deliveries`
 - `POST /api/v1/billing/stripe` (raw-body Stripe webhook)
 
-Source: [backend/src/modules/webhooks/router.ts](backend/src/modules/webhooks/router.ts), [backend/src/modules/webhooks/controller.ts](backend/src/modules/webhooks/controller.ts), [backend/src/modules/billing/router.ts](backend/src/modules/billing/router.ts), [backend/src/modules/billing/webhook.ts](backend/src/modules/billing/webhook.ts)
+Source: [backend/src/modules/webhooks/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/webhooks/router.ts), [backend/src/modules/webhooks/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/webhooks/controller.ts), [backend/src/modules/billing/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/billing/router.ts), [backend/src/modules/billing/webhook.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/billing/webhook.ts)
 
 5. Billing docs are missing.
 
 The code exposes authenticated billing endpoints and an unauthenticated Stripe webhook, but there is no dedicated billing guide or API reference.
 
-Source: [backend/src/modules/billing/router.ts](backend/src/modules/billing/router.ts), [backend/src/modules/billing/controller.ts](backend/src/modules/billing/controller.ts), [backend/src/modules/billing/webhook.ts](backend/src/modules/billing/webhook.ts)
+Source: [backend/src/modules/billing/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/billing/router.ts), [backend/src/modules/billing/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/billing/controller.ts), [backend/src/modules/billing/webhook.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/billing/webhook.ts)
 
 ### Medium priority gaps
 
@@ -208,7 +208,7 @@ The runtime does more than issue a new token:
 - It compares the presented refresh token against the stored Argon2 hash.
 - If replay is detected, it revokes all sessions for that user.
 
-Source: [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts)
+Source: [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts)
 
 2. Login can return MFA-required responses instead of a token payload.
 
@@ -218,13 +218,13 @@ The generated docs do not mention that successful password verification can stil
 
 This occurs when the user has enabled MFA or the risk score is elevated.
 
-Source: [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts)
+Source: [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts)
 
 3. Login is risk-based.
 
 The login controller applies an adaptive risk engine. High-risk logins can be blocked entirely, and medium-risk logins can require MFA.
 
-Source: [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts), [backend/src/core/riskEngine.ts](backend/src/core/riskEngine.ts)
+Source: [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts), [backend/src/core/riskEngine.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/riskEngine.ts)
 
 4. `me` response is richer than the current docs imply.
 
@@ -236,7 +236,7 @@ Source: [backend/src/modules/auth/controller.ts](backend/src/modules/auth/contro
 - `providers`
 - `sid`
 
-Source: [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts)
+Source: [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts)
 
 5. OAuth authorize flow is two-step and frontend-mediated.
 
@@ -246,7 +246,7 @@ The current docs imply a more direct server-side redirect than the actual flow. 
 - The frontend posts consent back to `POST /oauth/authorize`.
 - The server returns a redirect URL containing the authorization code instead of redirecting directly in the backend flow.
 
-Source: [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
+Source: [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)
 
 6. Social login has auto-tenant provisioning and account-linking logic.
 
@@ -256,19 +256,19 @@ This behavior should be explicitly documented because it changes onboarding and 
 - `mode=link` can attach a provider to an existing user.
 - The provider `state` carries `client_id`, `mode`, and `user_id`.
 
-Source: [backend/src/modules/auth/social.ts](backend/src/modules/auth/social.ts)
+Source: [backend/src/modules/auth/social.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/social.ts)
 
 7. Webhook endpoints are tenant-scoped.
 
 The docs should note that webhook management APIs are filtered by `req.user.tenantId`.
 
-Source: [backend/src/modules/webhooks/controller.ts](backend/src/modules/webhooks/controller.ts)
+Source: [backend/src/modules/webhooks/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/webhooks/controller.ts)
 
 8. Developer client creation returns secrets only once.
 
 This is important and should be repeated in the docs everywhere client creation is shown.
 
-Source: [backend/src/modules/developer/controller.ts](backend/src/modules/developer/controller.ts)
+Source: [backend/src/modules/developer/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/developer/controller.ts)
 
 ## Swagger / OpenAPI Mismatches
 
@@ -278,9 +278,9 @@ Source: [backend/src/modules/developer/controller.ts](backend/src/modules/develo
 - Runtime serves `GET /api/v1/oidc/.well-known/jwks.json`.
 
 Source mismatch:
-- [backend/src/docs/openapi.ts](backend/src/docs/openapi.ts)
-- [backend/src/modules/oidc/router.ts](backend/src/modules/oidc/router.ts)
-- [backend/src/modules/oidc/controller.ts](backend/src/modules/oidc/controller.ts)
+- [backend/src/docs/openapi.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/docs/openapi.ts)
+- [backend/src/modules/oidc/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oidc/router.ts)
+- [backend/src/modules/oidc/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oidc/controller.ts)
 
 2. OAuth authorize flow mismatch.
 
@@ -288,9 +288,9 @@ Source mismatch:
 - Runtime also exposes `POST /oauth/authorize` for consent submission and uses a frontend-mediated redirect URL flow.
 
 Source mismatch:
-- [backend/src/docs/openapi.ts](backend/src/docs/openapi.ts)
-- [backend/src/modules/oauth/router.ts](backend/src/modules/oauth/router.ts)
-- [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
+- [backend/src/docs/openapi.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/docs/openapi.ts)
+- [backend/src/modules/oauth/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/router.ts)
+- [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)
 
 3. Token response schema mismatch.
 
@@ -299,17 +299,17 @@ Source mismatch:
 - `POST /api/v1/auth/login` returns `accessToken` in a different shape again.
 
 Source mismatch:
-- [backend/src/docs/openapi.ts](backend/src/docs/openapi.ts)
-- [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
-- [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts)
+- [backend/src/docs/openapi.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/docs/openapi.ts)
+- [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)
+- [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts)
 
 4. Discovery document mismatch.
 
 The runtime discovery document points `jwks_uri` at the `.well-known` path, while the OpenAPI coverage does not reflect that correctly and the docs use inconsistent path naming.
 
 Source:
-- [backend/src/modules/oidc/controller.ts](backend/src/modules/oidc/controller.ts)
-- [backend/src/docs/openapi.ts](backend/src/docs/openapi.ts)
+- [backend/src/modules/oidc/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oidc/controller.ts)
+- [backend/src/docs/openapi.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/docs/openapi.ts)
 
 5. OpenAPI coverage is far narrower than runtime.
 
@@ -325,25 +325,25 @@ The docs should explicitly say that replay detection can revoke all sessions for
 
 Current docs should specify where the runtime uses `SameSite=Lax` versus `SameSite=Strict`, and that `accessToken` is intentionally non-HttpOnly in social login flows for frontend handoff.
 
-Source: [backend/src/modules/auth/social.ts](backend/src/modules/auth/social.ts), [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts)
+Source: [backend/src/modules/auth/social.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/social.ts), [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts)
 
 3. Admin endpoints need stronger security documentation.
 
 The generated admin docs do not explain that the entire admin API is protected by `authenticate` plus `requireRole("ADMIN")`, and that impersonation emits an `act` claim and sends an email notification.
 
-Source: [backend/src/modules/admin/router.ts](backend/src/modules/admin/router.ts), [backend/src/modules/admin/controller.ts](backend/src/modules/admin/controller.ts), [backend/src/core/crypto.ts](backend/src/core/crypto.ts)
+Source: [backend/src/modules/admin/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/admin/router.ts), [backend/src/modules/admin/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/admin/controller.ts), [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts)
 
 4. Webhook signature verification should be documented.
 
 Stripe webhooks require raw-body signature verification. This is an important production detail and should be called out in the docs.
 
-Source: [backend/src/modules/billing/webhook.ts](backend/src/modules/billing/webhook.ts), [backend/src/index.ts](backend/src/index.ts)
+Source: [backend/src/modules/billing/webhook.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/billing/webhook.ts), [backend/src/index.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/index.ts)
 
 5. Root API key handling is undocumented.
 
 The runtime includes `RootApiKey` management for privileged automation, but the docs do not mention it. This is a security-sensitive surface.
 
-Source: [backend/prisma/schema.prisma](backend/prisma/schema.prisma), [backend/src/modules/admin/controller.ts](backend/src/modules/admin/controller.ts)
+Source: [backend/prisma/schema.prisma](https://github.com/AmosQuety/AuthHub/blob/main/backend/prisma/schema.prisma), [backend/src/modules/admin/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/admin/controller.ts)
 
 ## Missing Tutorials
 

@@ -39,7 +39,7 @@ graph LR
 3. **Social Graphs (Open Graph & Twitter Cards)**:
    Every documentation view includes robust OG and Twitter properties to draw attention and preview accurately on platforms like Slack, Discord, Twitter, and LinkedIn.
 4. **Active XML Sitemap**:
-   [`sitemap.xml`](../sitemap.xml) is preconfigured to index all critical directories (`/docs/`, `/api-reference/`, `/oauth/`, `/oidc/`, etc.) with accurate crawling priorities — but it must point at `https://amosquety.github.io/AuthHub/`, not a domain that isn't live.
+   [`sitemap.xml`](sitemap.xml) is preconfigured to index all critical directories (`/docs/`, `/api-reference/`, `/oauth/`, `/oidc/`, etc.) with accurate crawling priorities — but it must point at `https://amosquety.github.io/AuthHub/`, not a domain that isn't live.
 
 ---
 

@@ -9,4 +9,4 @@ Primary areas:
 - OIDC: `/api/v1/oidc/*` — discovery, JWKS, userinfo.
 - Developer: `/api/v1/developer/*` — manage OAuth clients and stats.
 
-The in-repo OpenAPI specification is available at [backend/src/docs/openapi.ts](backend/src/docs/openapi.ts) and served at `/api/v1/docs/openapi.json`.
+The in-repo OpenAPI specification is available at [backend/src/docs/openapi.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/docs/openapi.ts) and served at `/api/v1/docs/openapi.json`.

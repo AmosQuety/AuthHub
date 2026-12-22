@@ -10,7 +10,7 @@ Platform overview
 - Important base URLs (resolve using `BASE_URL` env or default `http://localhost:3000`)
 - Key resources: `/auth`, `/oauth`, `/oidc`, `/developer`
 - Portal home: [docs/index.md](index.md)
-- Portal structure: [navigation.yaml](../navigation.yaml), [sidebar.yaml](../sidebar.yaml) (repo-root config files; the live site at `docs/index.html` hardcodes a manually-synced copy of `sidebar.yaml` as its `sidebarStructure` JS array)
+- Portal structure: [navigation.yaml](https://github.com/AmosQuety/AuthHub/blob/main/navigation.yaml), [sidebar.yaml](https://github.com/AmosQuety/AuthHub/blob/main/sidebar.yaml) (repo-root config files; the live site at `docs/index.html` hardcodes a manually-synced copy of `sidebar.yaml` as its `sidebarStructure` JS array)
 - Live OpenAPI document: `GET /api/v1/docs/openapi.json` on the deployed backend — prefer this over any static reference page when precision matters
 
 Authentication flow summary

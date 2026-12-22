@@ -22,6 +22,6 @@ Related pages
 
 Source
 
-- [backend/src/modules/webhooks/router.ts](backend/src/modules/webhooks/router.ts)
-- [backend/src/modules/webhooks/controller.ts](backend/src/modules/webhooks/controller.ts)
-- [backend/src/services/webhook.service.ts](backend/src/services/webhook.service.ts)
+- [backend/src/modules/webhooks/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/webhooks/router.ts)
+- [backend/src/modules/webhooks/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/webhooks/controller.ts)
+- [backend/src/services/webhook.service.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/services/webhook.service.ts)

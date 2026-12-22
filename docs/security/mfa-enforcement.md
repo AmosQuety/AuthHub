@@ -46,6 +46,6 @@ Safeguards
 
 Source
 
-- [backend/src/modules/mfa/stepUp.ts](backend/src/modules/mfa/stepUp.ts)
-- [backend/src/modules/mfa/controller.ts](backend/src/modules/mfa/controller.ts)
-- [backend/src/modules/passkey/controller.ts](backend/src/modules/passkey/controller.ts)
+- [backend/src/modules/mfa/stepUp.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/mfa/stepUp.ts)
+- [backend/src/modules/mfa/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/mfa/controller.ts)
+- [backend/src/modules/passkey/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/passkey/controller.ts)

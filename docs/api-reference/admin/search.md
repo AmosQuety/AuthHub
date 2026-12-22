@@ -41,4 +41,4 @@ Related endpoints
 
 Source
 
-- [backend/src/modules/admin/controller.ts](backend/src/modules/admin/controller.ts)
+- [backend/src/modules/admin/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/admin/controller.ts)

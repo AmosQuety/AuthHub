@@ -15,5 +15,5 @@ Why it matters
 
 Source
 
-- [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts)
-- [backend/src/core/crypto.ts](backend/src/core/crypto.ts)
+- [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts)
+- [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts)

@@ -44,5 +44,5 @@ Security notes
 
 Source references
 
-- Controller: [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
-- PKCE helper: [backend/src/core/crypto.ts](backend/src/core/crypto.ts)
+- Controller: [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)
+- PKCE helper: [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts)

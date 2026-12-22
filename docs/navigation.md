@@ -60,7 +60,7 @@ Developer Portal
 - **[React SDK Guide](sdk-guides/react.md)**: React Context API integration, hook listeners, and route guards.
 - **[Next.js SDK Guide](sdk-guides/nextjs.md)**: SSR pages protection and server actions validation.
 - **[Express SDK Guide](sdk-guides/express.md)**: Middleware routes validations.
-- **[Python SDK Guide](sdk-guides/python.md)**: Server-side integration for Python backends. For pure machine-to-machine auth (no human user), use the `client_credentials` grant directly against the token endpoint — see [FAQ](../faq.md#25-can-authhub-handle-machine-to-machine-auth).
+- **[Python SDK Guide](sdk-guides/python.md)**: Server-side integration for Python backends. For pure machine-to-machine auth (no human user), use the `client_credentials` grant directly against the token endpoint — see [FAQ](faq.md).
 - **[React Native SDK Guide](sdk-guides/react-native.md)**: Secure keychain storage and deep link handlers.
 - **[Competitor Migration Guides](migration-guides/from_auth0.md)**: High-speed user export/import templates from Auth0, Clerk, Firebase, Supabase, and Keycloak.
 

@@ -12,7 +12,7 @@ Before GitHub Pages can serve the documentation, configure the repository privil
 2. Select the **Settings** tab.
 3. In the left navigation pane under the "Code and automation" section, click on **Pages**.
 4. Under the **Build and deployment** settings:
-   - **Source**: Select **GitHub Actions** from the dropdown menu (this bypasses manual branch builds and permits zero-touch CI/CD deploys via [docs.yml](../../.github/workflows/docs.yml)).
+   - **Source**: Select **GitHub Actions** from the dropdown menu (this bypasses manual branch builds and permits zero-touch CI/CD deploys via [docs.yml](https://github.com/AmosQuety/AuthHub/blob/main/.github/workflows/docs.yml)).
 5. In the left navigation pane under the "Security" section, click on **Actions** -> **General**.
 6. Scroll down to **Workflow permissions** and select **Read and write permissions** (this allows the deploy actions runner to write build page releases). Click **Save**.
 

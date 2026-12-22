@@ -61,5 +61,5 @@ Related endpoints
 
 Source
 
-- [backend/src/modules/billing/webhook.ts](backend/src/modules/billing/webhook.ts)
-- [backend/src/modules/billing/router.ts](backend/src/modules/billing/router.ts)
+- [backend/src/modules/billing/webhook.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/billing/webhook.ts)
+- [backend/src/modules/billing/router.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/billing/router.ts)

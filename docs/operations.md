@@ -69,6 +69,6 @@ Security Best Practices for Operations
 
 See source code references:
 
-- Entrypoint & health: [backend/src/index.ts](backend/src/index.ts)
-- Logger: [backend/src/core/logger.ts](backend/src/core/logger.ts)
-- Prisma schema: [backend/prisma/schema.prisma](backend/prisma/schema.prisma)
+- Entrypoint & health: [backend/src/index.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/index.ts)
+- Logger: [backend/src/core/logger.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/logger.ts)
+- Prisma schema: [backend/prisma/schema.prisma](https://github.com/AmosQuety/AuthHub/blob/main/backend/prisma/schema.prisma)

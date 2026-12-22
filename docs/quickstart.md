@@ -101,8 +101,8 @@ Use the `access_token` in `Authorization: Bearer <token>` to call protected APIs
 
 Notes and Implementation Links
 
-- PKCE verification: [backend/src/core/crypto.ts](backend/src/core/crypto.ts)
-- Authorization/Token flows: [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
-- JWKS & Discovery: [backend/src/modules/oidc/controller.ts](backend/src/modules/oidc/controller.ts)
+- PKCE verification: [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts)
+- Authorization/Token flows: [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)
+- JWKS & Discovery: [backend/src/modules/oidc/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oidc/controller.ts)
 
 If you want a step-by-step sample in JavaScript/Node.js or React, see the SDK Guides in `docs/sdk-guides/`.

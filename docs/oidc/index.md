@@ -26,5 +26,5 @@ OIDC vs OAuth
 
 Source references
 
-- Discovery & JWKS: [backend/src/modules/oidc/controller.ts](backend/src/modules/oidc/controller.ts)
-- ID Token: [backend/src/core/crypto.ts](backend/src/core/crypto.ts)
+- Discovery & JWKS: [backend/src/modules/oidc/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oidc/controller.ts)
+- ID Token: [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts)

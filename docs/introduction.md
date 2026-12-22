@@ -10,7 +10,7 @@ Auth is hard to get right. AuthHub centralizes secure authentication and authori
 
 Core concepts
 
-- Account: a `User` in the system (see [backend/prisma/schema.prisma](backend/prisma/schema.prisma)).
+- Account: a `User` in the system (see [backend/prisma/schema.prisma](https://github.com/AmosQuety/AuthHub/blob/main/backend/prisma/schema.prisma)).
 - Session: server-side persisted session stored in `sessions` (refresh token hashed) used for refresh token rotation.
 - OAuth Client: registered application (`OAuthClient`) with `clientId` and optional `clientSecretHash`.
 - Authorization Code: short-lived code stored in Redis produced during the OAuth authorize flow.
@@ -30,7 +30,7 @@ Key features
 
 Security model
 
-- Passwords hashed with Argon2 and an optional server-side PEPPER (`ARGON2_PEPPER`). See [backend/src/core/crypto.ts](backend/src/core/crypto.ts).
+- Passwords hashed with Argon2 and an optional server-side PEPPER (`ARGON2_PEPPER`). See [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts).
 - JWTs signed with RS256 using `JWT_PRIVATE_KEY`/`JWT_PUBLIC_KEY`; public keys served via JWKS with stable `kid` (JWK thumbprint).
 - PKCE enforced for authorization code flows (only `S256` supported).
 - Refresh token rotation: refresh tokens are JWTs bound to a `sid` and stored hashed in DB; rotation creates a new session and deletes the old one.
@@ -50,12 +50,12 @@ Typical use cases
 
 Source code references
 
-- Entry point: [backend/src/index.ts](backend/src/index.ts)
-- OpenAPI spec: [backend/src/docs/openapi.ts](backend/src/docs/openapi.ts)
-- Prisma schema: [backend/prisma/schema.prisma](backend/prisma/schema.prisma)
-- Crypto primitives: [backend/src/core/crypto.ts](backend/src/core/crypto.ts)
-- OAuth controller: [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
-- OIDC controller: [backend/src/modules/oidc/controller.ts](backend/src/modules/oidc/controller.ts)
-- Social login: [backend/src/modules/auth/social.ts](backend/src/modules/auth/social.ts)
+- Entry point: [backend/src/index.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/index.ts)
+- OpenAPI spec: [backend/src/docs/openapi.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/docs/openapi.ts)
+- Prisma schema: [backend/prisma/schema.prisma](https://github.com/AmosQuety/AuthHub/blob/main/backend/prisma/schema.prisma)
+- Crypto primitives: [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts)
+- OAuth controller: [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)
+- OIDC controller: [backend/src/modules/oidc/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oidc/controller.ts)
+- Social login: [backend/src/modules/auth/social.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/social.ts)
 
 This documentation is implementation-driven and mirrors AuthHub's runtime behavior. Where the OpenAPI spec differs from runtime behavior, the runtime code is authoritative and will be documented as such.

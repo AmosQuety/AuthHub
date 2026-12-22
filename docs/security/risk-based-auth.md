@@ -17,5 +17,5 @@ Signals used by the runtime
 
 Source
 
-- [backend/src/modules/auth/controller.ts](backend/src/modules/auth/controller.ts)
-- [backend/src/core/riskEngine.ts](backend/src/core/riskEngine.ts)
+- [backend/src/modules/auth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/auth/controller.ts)
+- [backend/src/core/riskEngine.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/riskEngine.ts)

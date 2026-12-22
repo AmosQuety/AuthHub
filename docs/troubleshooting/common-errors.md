@@ -52,5 +52,5 @@ How to debug
 
 Source references
 
-- Authorization controller: [backend/src/modules/oauth/controller.ts](backend/src/modules/oauth/controller.ts)
-- Crypto & token helpers: [backend/src/core/crypto.ts](backend/src/core/crypto.ts)
+- Authorization controller: [backend/src/modules/oauth/controller.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/modules/oauth/controller.ts)
+- Crypto & token helpers: [backend/src/core/crypto.ts](https://github.com/AmosQuety/AuthHub/blob/main/backend/src/core/crypto.ts)
