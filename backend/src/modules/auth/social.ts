@@ -3,6 +3,7 @@ import prisma from "../../db/client.js";
 import { generateTokens, hashPassword } from "../../core/crypto.js";
 import { loadTenantForPolicy, policyOf, secondFactorsNeeded, mfaRequiredResponse } from "../mfa/stepUp.js";
 import crypto from "crypto";
+import { createLinkTicket, redeemLinkTicket, issueSocialState, consumeSocialState, type SocialProvider } from "./socialState.js";
 
 /** Creates a URL-safe slug from a string: "My App" → "my-app" */
 function slugify(str: string): string {
@@ -16,23 +17,88 @@ const GITHUB_CALLBACK_URL = process.env.GITHUB_CALLBACK_URL || `${BASE_URL}/api/
 
 // --- GOOGLE OAUTH ---
 
-export const googleLogin = (req: Request, res: Response) => {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    if (!clientId) return res.status(500).json({ error: "Google OAuth not configured" });
+const PROVIDER_ENV: Record<SocialProvider, string> = { google: "GOOGLE_CLIENT_ID", github: "GITHUB_CLIENT_ID" };
 
-    // Pass the AuthHub client_id, mode, and user_id in the state so we know the intent
-    const { client_id, mode, user_id } = req.query;
-    const state = Buffer.from(JSON.stringify({ client_id, mode, user_id })).toString('base64url');
+/**
+ * Starts a provider round trip. Sign-in takes an optional tenant `client_id`.
+ * Linking takes a one-time `link_ticket` from POST /auth/:provider/link; a
+ * user id in the query string is ignored, since anyone could put one there.
+ */
+const startSocial = async (req: Request, res: Response, provider: SocialProvider): Promise<string | null> => {
+    const { client_id, link_ticket } = req.query;
+    if (link_ticket !== undefined) {
+        const linkUserId = await redeemLinkTicket(provider, link_ticket);
+        if (!linkUserId) {
+            res.redirect(`${FRONTEND_URL}/dashboard?error=link_expired`);
+            return null;
+        }
+        return issueSocialState(res, { provider, mode: "link", linkUserId });
+    }
+    return issueSocialState(res, {
+        provider,
+        mode: "login",
+        clientId: typeof client_id === "string" && client_id ? client_id : undefined,
+    });
+};
 
-    const redirectUri = GOOGLE_CALLBACK_URL;
-    const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=code&scope=profile email&state=${state}`;
+/** POST /auth/:provider/link (signed in): returns the address that starts linking this provider. */
+export const startProviderLink = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const provider = req.params.provider as SocialProvider;
+        if (provider !== "google" && provider !== "github") {
+            res.status(404).json({ error: "Unknown provider" });
+            return;
+        }
+        if (!process.env[PROVIDER_ENV[provider]]) {
+            res.status(500).json({ error: `${provider === "google" ? "Google" : "GitHub"} OAuth not configured` });
+            return;
+        }
+        const userId = req.user?.sub;
+        if (!userId) {
+            res.status(401).json({ error: "Unauthorized" });
+            return;
+        }
+        const ticket = await createLinkTicket(provider, userId);
+        res.json({ url: `${BASE_URL}/api/v1/auth/${provider}?link_ticket=${encodeURIComponent(ticket)}` });
+    } catch (error) {
+        next(error);
+    }
+};
 
-    res.redirect(url);
+export const googleLogin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const clientId = process.env.GOOGLE_CLIENT_ID;
+        if (!clientId) {
+            res.status(500).json({ error: "Google OAuth not configured" });
+            return;
+        }
+
+        const state = await startSocial(req, res, "google");
+        if (!state) return;
+
+        const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+        url.search = new URLSearchParams({
+            client_id: clientId,
+            redirect_uri: GOOGLE_CALLBACK_URL,
+            response_type: "code",
+            scope: "profile email",
+            state,
+        }).toString();
+        res.redirect(url.toString());
+    } catch (error) {
+        next(error);
+    }
 };
 
 export const googleCallback = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { code } = req.query;
+        // Check the state before anything else, and spend it even if the code is missing.
+        const socialState = await consumeSocialState(req, res, "google");
+        if (!socialState) {
+            res.redirect(`${FRONTEND_URL}/login?error=invalid_state`);
+            return;
+        }
         if (!code) {
             res.redirect(`${FRONTEND_URL}/login?error=missing_code`);
             return;
@@ -70,25 +136,19 @@ export const googleCallback = async (req: Request, res: Response, next: NextFunc
         const { id: rawGoogleId, email, verified_email, name: googleName, picture: profilePicture } = profileData;
         const googleId = String(rawGoogleId);
         if (!email) throw new Error("No email found associated with Google account");
+        // An unverified Google address could belong to someone else's AuthHub account.
+        if (verified_email !== true) {
+            res.redirect(`${FRONTEND_URL}/login?error=unverified_email`);
+            return;
+        }
         const normalizedEmail = String(email).toLowerCase();
 
-        const stateStr = req.query.state as string;
         let tenantId: string | null = null;
-        let mode: string | null = null;
-        let linkingUserId: string | null = null;
-
-        if (stateStr) {
-            try {
-                const parsedState = JSON.parse(Buffer.from(stateStr, 'base64url').toString('utf-8'));
-                mode = parsedState.mode;
-                linkingUserId = parsedState.user_id;
-                if (parsedState.client_id) {
-                    const tenant = await prisma.tenant.findUnique({ where: { clientId: parsedState.client_id }, select: { id: true } });
-                    if (tenant) tenantId = tenant.id;
-                }
-            } catch (e) {
-                console.error("Failed to parse OAuth state:", e);
-            }
+        const mode = socialState.mode;
+        const linkingUserId = socialState.linkUserId ?? null;
+        if (socialState.clientId) {
+            const tenant = await prisma.tenant.findUnique({ where: { clientId: socialState.clientId }, select: { id: true } });
+            if (tenant) tenantId = tenant.id;
         }
 
         // --- LINKING MODE LOGIC ---
@@ -269,22 +329,39 @@ export const googleCallback = async (req: Request, res: Response, next: NextFunc
 
 // --- GITHUB OAUTH ---
 
-export const githubLogin = (req: Request, res: Response) => {
-    const clientId = process.env.GITHUB_CLIENT_ID;
-    if (!clientId) return res.status(500).json({ error: "GitHub OAuth not configured" });
+export const githubLogin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const clientId = process.env.GITHUB_CLIENT_ID;
+        if (!clientId) {
+            res.status(500).json({ error: "GitHub OAuth not configured" });
+            return;
+        }
 
-    const { client_id, mode, user_id } = req.query;
-    const state = Buffer.from(JSON.stringify({ client_id, mode, user_id })).toString('base64url');
+        const state = await startSocial(req, res, "github");
+        if (!state) return;
 
-    const redirectUri = GITHUB_CALLBACK_URL;
-    const url = `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&scope=user:email&state=${state}`;
-
-    res.redirect(url);
+        const url = new URL("https://github.com/login/oauth/authorize");
+        url.search = new URLSearchParams({
+            client_id: clientId,
+            redirect_uri: GITHUB_CALLBACK_URL,
+            scope: "user:email",
+            state,
+        }).toString();
+        res.redirect(url.toString());
+    } catch (error) {
+        next(error);
+    }
 };
 
 export const githubCallback = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
         const { code } = req.query;
+        // Check the state before anything else, and spend it even if the code is missing.
+        const socialState = await consumeSocialState(req, res, "github");
+        if (!socialState) {
+            res.redirect(`${FRONTEND_URL}/login?error=invalid_state`);
+            return;
+        }
         if (!code) {
             res.redirect(`${FRONTEND_URL}/login?error=missing_code`);
             return;
@@ -331,19 +408,21 @@ export const githubCallback = async (req: Request, res: Response, next: NextFunc
         const profileData = await profileResponse.json();
         if (!profileResponse.ok) throw new Error("Failed to fetch GitHub profile");
 
-        // GitHub doesn't always return the email in the profile if it's private.
-        // Fetch emails explicitly if needed:
-        let email = profileData.email;
+        // Use only an email address GitHub has verified, since it decides which
+        // AuthHub account this sign-in opens. The profile's public email does
+        // not say whether it is verified, so always read the email list.
+        const emailResponse = await fetch("https://api.github.com/user/emails", {
+            headers: {
+                Authorization: `Bearer ${tokenData.access_token}`,
+                Accept: "application/vnd.github.v3+json",
+            },
+        });
+        const emails = emailResponse.ok ? await emailResponse.json() : [];
+        const verified = Array.isArray(emails) ? emails.filter((e: any) => e?.verified && e?.email) : [];
+        const email: string | undefined = (verified.find((e: any) => e.primary) ?? verified[0])?.email;
         if (!email) {
-            const emailResponse = await fetch("https://api.github.com/user/emails", {
-                headers: {
-                    Authorization: `Bearer ${tokenData.access_token}`,
-                    Accept: "application/vnd.github.v3+json",
-                },
-            });
-            const emails = await emailResponse.json();
-            const primaryEmailObj = emails.find((e: any) => e.primary) || emails[0];
-            email = primaryEmailObj?.email;
+            res.redirect(`${FRONTEND_URL}/login?error=unverified_email`);
+            return;
         }
 
         if (!email) throw new Error("No email found associated with GitHub account");
@@ -353,23 +432,12 @@ export const githubCallback = async (req: Request, res: Response, next: NextFunc
     const { id: rawGithubId, name: githubName, avatar_url: profilePicture } = profileData;
         const githubId = String(rawGithubId);
 
-        const stateStr = req.query.state as string;
         let tenantId: string | null = null;
-        let mode: string | null = null;
-        let linkingUserId: string | null = null;
-
-        if (stateStr) {
-            try {
-                const parsedState = JSON.parse(Buffer.from(stateStr, 'base64url').toString('utf-8'));
-                mode = parsedState.mode;
-                linkingUserId = parsedState.user_id;
-                if (parsedState.client_id) {
-                    const tenant = await prisma.tenant.findUnique({ where: { clientId: parsedState.client_id }, select: { id: true } });
-                    if (tenant) tenantId = tenant.id;
-                }
-            } catch (e) {
-                console.error("Failed to parse OAuth state:", e);
-            }
+        const mode = socialState.mode;
+        const linkingUserId = socialState.linkUserId ?? null;
+        if (socialState.clientId) {
+            const tenant = await prisma.tenant.findUnique({ where: { clientId: socialState.clientId }, select: { id: true } });
+            if (tenant) tenantId = tenant.id;
         }
 
         // --- LINKING MODE LOGIC ---

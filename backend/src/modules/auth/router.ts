@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { register, login, logout, me, roleCheck, refresh, revokeToken, introspectToken, sendVerificationEmail, verifyEmail, forgotPassword, resetPassword, updatePassword, verifyPassword, unlinkProvider, getSessions, deleteSession, revokeOtherSessions, getAuditLogs, updateProfile } from "./controller.js";
 import { completeProfile } from "./profile.js";
-import { googleLogin, googleCallback, githubLogin, githubCallback } from "./social.js";
+import { googleLogin, googleCallback, githubLogin, githubCallback, startProviderLink } from "./social.js";
 import mfaRouter from "../mfa/router.js";
 import passkeyRouter from "../passkey/router.js";
 import adminRouter from "../admin/router.js";
@@ -31,6 +31,8 @@ router.get("/google/callback", googleCallback);
 
 router.get("/github", githubLogin);
 router.get("/github/callback", githubCallback);
+// Signed-in users get a one-time address that starts linking Google or GitHub.
+router.post("/:provider/link", authenticate, startProviderLink);
 
 // --- MFA ---
 router.use("/mfa", mfaRouter);

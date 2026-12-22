@@ -2,7 +2,6 @@ import { use, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../lib/api";
-import { API_URL } from "../lib/api";
 import { useToast } from "../contexts/ToastContext";
 import {
   LogOut, Laptop, Smartphone, Trash2,
@@ -75,8 +74,14 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { success: toastSuccess, error: toastError } = useToast();
 
-  const handleLink = (providerId: string) => {
-    window.location.href = `${API_URL}/auth/${providerId}?mode=link&user_id=${user?.id}`;
+  const handleLink = async (providerId: string) => {
+    // The API hands out a one-time link address for the signed-in user.
+    try {
+      const { url } = await api.post(`/auth/${providerId}/link`);
+      window.location.href = url;
+    } catch (err: any) {
+      toastError(err.message || "Could not start linking. Try again.");
+    }
   };
 
   const handleUnlink = async (providerLinkId: string) => {
