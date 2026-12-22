@@ -1,6 +1,6 @@
 # AuthHub — Task List
 
-Last checked against the code: 21 December 2026 (branch `feat/finish-open-work`).
+Last checked against the code: 22 December 2026 (`main` at `0d5f44f`).
 
 The original March 2026 task list (Phases 0–12) is complete apart from the items under **Still open**. This file replaces it, and the duplicate `authhub_task_list.txt` is removed.
 
@@ -38,7 +38,7 @@ The original March 2026 task list (Phases 0–12) is complete apart from the ite
 
 ---
 
-## Finished on `feat/finish-open-work`
+## Fixed on 21 December 2026 (merged into `main`)
 
 - [x] TOTP codes were never really checked (otplib v13 `verify()` returns a Promise). Fixed in `core/totp.ts`.
 - [x] `mfa_pending` and refresh tokens were accepted as Bearer tokens. Refused now.
@@ -59,24 +59,25 @@ The original March 2026 task list (Phases 0–12) is complete apart from the ite
 
 ---
 
-## Still open
-
-### Product decisions
-- [ ] **Billing.** Stripe billing code exists but is switched off in both backend (`index.ts`) and frontend (`App.user.tsx`). Decide whether to turn it on.
-- [ ] **SDKs.** `@authhub/react` / `@authhub/node` from the production-readiness report. Today the docs point to standard OAuth libraries.
+## Still open (most important first)
 
 ### Security
-- [ ] **Recovery codes** for users who lose their authenticator app (the old "Use recovery code" link went nowhere and was removed).
-- [ ] **Social sign-in `state`** is plain base64 JSON, not a signed or stored value, so it does not protect against login CSRF.
-- [ ] **Introspection** (`POST /auth/introspect`) does not require client authentication (RFC 7662 expects it).
-- [ ] **WebAuthn relying party ID** comes from `BASE_URL`'s hostname. If the API and the web app run on different hosts, add a `WEBAUTHN_RP_ID` setting.
+- [ ] **Recovery codes** for users who lose their authenticator app (the old "Use recovery code" link went nowhere and was removed). Nothing in `backend/src` handles them yet.
+- [ ] **Social sign-in `state`** is plain base64url JSON (`auth/social.ts`), not a signed or stored value, so it does not protect against login CSRF.
+- [ ] **Introspection** (`POST /auth/introspect`) is only rate-limited; it does not require client authentication (RFC 7662 expects it).
+- [ ] **`backend/.env.production` is committed.** Confirm every value in it is a placeholder, move it to `.env.production.example`, and add the real file to `.gitignore`.
+- [ ] **WebAuthn relying party ID** comes from `BASE_URL`'s hostname (`passkey/controller.ts`). If the API and the web app run on different hosts, add a `WEBAUTHN_RP_ID` setting.
 
 ### Reliability and performance
 - [ ] **Webhook retries** with backoff (each event is sent once today).
 - [ ] Store WebAuthn credentials in typed columns instead of a `id:key:counter` string (audit finding 11).
 - [ ] Risk-trend analytics aggregate in the app instead of in SQL (audit finding 6).
-- [ ] Replace remaining `console.*` calls (about 80) with the structured logger.
-- [ ] Move `@types/cookie-parser` and `@types/node-cron` to devDependencies (audit finding 15).
 
 ### Code quality
+- [ ] Replace the remaining `console.*` calls (79 outside tests) with the structured logger.
 - [ ] Frontend lint reports about 140 problems, mostly `any` types.
+- [ ] Move `@types/cookie-parser` and `@types/node-cron` to devDependencies (audit finding 15).
+
+### Product decisions
+- [ ] **Billing.** Stripe billing code exists but is switched off in both backend (`index.ts`) and frontend (`App.user.tsx`). Decide whether to turn it on.
+- [ ] **SDKs.** `@authhub/react` / `@authhub/node` from the production-readiness report. Today the docs point to standard OAuth libraries.
