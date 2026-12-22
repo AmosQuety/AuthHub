@@ -36,7 +36,7 @@ This repository contains the backend service, which has been fully implemented a
 
 ### DevOps & Production Infrastructure (Phase 11)
 - **Scalability**: Redis handles all rate limiting, sessions, and state. PostgreSQL (Supabase) serves as the persistent system of record.
-- **Dockerized Environment**: Multi-stage `Dockerfile` creating a lean Alpine production image without development dependencies. `docker-compose.yml` for orchestrating the Node app alongside Redis.
+- **Dockerized Environment**: Multi-stage `Dockerfile` creating a lean Alpine production image without development dependencies. `docker-compose.yml` for orchestrating the Node app alongside Redis. For production, copy `.env.production.example` to `.env.production` (which `docker-compose.yml` reads and Git ignores) and fill in real values.
 - **Nginx Reverse Proxy**: Terminating SSL, enforcing HSTS/NOSNIFF headers, and providing network-layer rate limiting zones to shield the application.
 - **Automated CI/CD**: GitHub Actions pipeline that performs strict TypeScript type checking, executes Vitest integration testing against a live Redis container, builds the source, and securely pushes tagged container images to the GitHub Container Registry (GHCR).
 

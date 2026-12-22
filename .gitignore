@@ -5,6 +5,7 @@ Zoo-App/
 .env
 backend/.env
 backend/.env.*
+!backend/.env.*.example
 Zoo-App/.env
 
 # Dependencies
