@@ -54,7 +54,9 @@ jobs:
       - name: Verify Internal Links Integrity
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --no-progress --accept 200,206,429 "dist/**/*.html" "dist/**/*.md"
+          # The live API is checked by its own health monitoring. Skipping it here
+          # keeps the docs publishing when the API is asleep or down.
+          args: --no-progress --accept 200,206,429 --exclude 'authhub-npym\.onrender\.com' "dist/**/*.html" "dist/**/*.md"
           fail: true
 
       - name: Upload Pages Artifact
