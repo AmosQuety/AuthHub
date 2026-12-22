@@ -1,6 +1,6 @@
 # AuthHub — Task List
 
-Last checked against the code: 22 December 2026 (`main` at `0d5f44f`).
+Last checked against the code: 22 December 2026 (branch `fix/security-items`).
 
 The original March 2026 task list (Phases 0–12) is complete apart from the items under **Still open**. This file replaces it, and the duplicate `authhub_task_list.txt` is removed.
 
@@ -59,13 +59,20 @@ The original March 2026 task list (Phases 0–12) is complete apart from the ite
 
 ---
 
+## Fixed on 22 December 2026 (branch `fix/security-items`)
+
+- [x] **Account takeover through linking:** `mode=link&user_id=…` in the query let anyone link their own Google or GitHub account to any user. Linking now needs `POST /auth/:provider/link` while signed in.
+- [x] **Social sign-in `state`** is now random, stored server-side, single-use and tied to an HttpOnly cookie (`auth/socialState.ts`), so it blocks login CSRF.
+- [x] Only verified Google and GitHub email addresses are used to find or create an account.
+- [x] **Recovery codes:** ten one-time codes when TOTP is turned on, remade from the MFA page, offered at sign-in (`core/recoveryCodes.ts`).
+- [x] **Introspection** requires a confidential client's credentials and reports revoked sessions as inactive.
+- [x] `backend/.env.production` is no longer tracked; `.env.production.example` holds the placeholders.
+
+---
+
 ## Still open (most important first)
 
 ### Security
-- [ ] **Recovery codes** for users who lose their authenticator app (the old "Use recovery code" link went nowhere and was removed). Nothing in `backend/src` handles them yet.
-- [ ] **Social sign-in `state`** is plain base64url JSON (`auth/social.ts`), not a signed or stored value, so it does not protect against login CSRF.
-- [ ] **Introspection** (`POST /auth/introspect`) is only rate-limited; it does not require client authentication (RFC 7662 expects it).
-- [ ] **`backend/.env.production` is committed.** Confirm every value in it is a placeholder, move it to `.env.production.example`, and add the real file to `.gitignore`.
 - [ ] **WebAuthn relying party ID** comes from `BASE_URL`'s hostname (`passkey/controller.ts`). If the API and the web app run on different hosts, add a `WEBAUTHN_RP_ID` setting.
 
 ### Reliability and performance
