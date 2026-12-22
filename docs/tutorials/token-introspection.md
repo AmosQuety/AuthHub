@@ -1,13 +1,14 @@
 # Tutorial — Token Introspection
 
-This tutorial shows how to ask AuthHub whether a token is active.
+This tutorial shows how a back-end service asks AuthHub whether a token is active. Only a confidential client can do this, because the call needs the client secret. Never call it from a browser or mobile app.
 
-Example
+Example (server side)
 
 ```js
-const res = await fetch('/api/v1/auth/introspect', {
+const credentials = Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
+const res = await fetch(`${AUTHHUB_URL}/api/v1/auth/introspect`, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
+  headers: { 'Content-Type': 'application/json', Authorization: `Basic ${credentials}` },
   body: JSON.stringify({ token: accessToken }),
 });
 const data = await res.json();

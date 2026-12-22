@@ -10,6 +10,7 @@ import logger from "../../core/logger.js";
 import crypto, { randomBytes } from "crypto";
 import { sendMail, buildVerificationEmail, buildPasswordResetEmail, brandName, type MailTenant } from "../../core/mailer.js";
 import { issueLoginSession } from "./session.js";
+import { parseBasicClientAuth } from "../oauth/controller.js";
 import { loadTenantForPolicy, policyOf, secondFactorsNeeded, mfaRequiredResponse } from "../mfa/stepUp.js";
 
 /** Creates a URL-safe slug from a string: "My App" → "my-app" */
@@ -564,33 +565,84 @@ export const revokeToken = async (req: Request, res: Response, next: NextFunctio
   }
 };
 
+/**
+ * POST /auth/introspect (RFC 7662). The caller must authenticate as a
+ * confidential OAuth client, with HTTP Basic (client_secret_basic) or
+ * client_id and client_secret in the body (client_secret_post). Public
+ * clients cannot keep a secret, so they cannot introspect; they should verify
+ * tokens locally against the JWKS instead.
+ */
 export const introspectToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { token } = req.body;
+    const invalidClient = () => {
+      res.status(401).set("WWW-Authenticate", 'Basic realm="authhub"').json({ error: "invalid_client" });
+    };
 
-    if (!token) {
-      res.status(400).json({ error: "token is required" });
+    const basic = parseBasicClientAuth(req.headers.authorization);
+    if (basic === "malformed") return invalidClient();
+    if (basic && req.body.client_secret) {
+      res.status(400).json({ error: "invalid_request", error_description: "Use only one client authentication method" });
+      return;
+    }
+    const clientId: unknown = basic ? basic.clientId : req.body.client_id;
+    const clientSecret: unknown = basic ? basic.clientSecret : req.body.client_secret;
+    if (typeof clientId !== "string" || typeof clientSecret !== "string" || !clientId || !clientSecret) {
+      return invalidClient();
+    }
+
+    const client = await prisma.oAuthClient.findUnique({ where: { clientId } });
+    if (!client || client.isPublic || !client.clientSecretHash || !(await verifyPasswordCrypto(client.clientSecretHash, clientSecret))) {
+      return invalidClient();
+    }
+
+    const { token } = req.body;
+    if (!token || typeof token !== "string") {
+      res.status(400).json({ error: "invalid_request", error_description: "token is required" });
       return;
     }
 
+    let payload: Awaited<ReturnType<typeof verifyToken>>;
     try {
-      const payload = await verifyToken(token);
-      if (payload.type === "mfa_pending") {
-        res.json({ active: false });
-        return;
-      }
-      res.json({
-        active: true,
-        sub: payload.sub,
-        exp: payload.exp,
-        iat: payload.iat,
-        scopes: payload.scopes || [],
-        client_id: payload.aud,
-        roles: payload.roles || []
-      });
+      payload = await verifyToken(token);
     } catch {
       res.json({ active: false });
+      return;
     }
+
+    if (payload.type === "mfa_pending" || !payload.sub) {
+      res.json({ active: false });
+      return;
+    }
+
+    // A user's token whose session was revoked or signed out is no longer
+    // active, even if its signature and expiry are still good. Tokens with no
+    // stored session are left to their expiry: client_credentials tokens
+    // (sub is the client, not a user) and impersonation (act claim).
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (typeof payload.sid === "string" && UUID.test(payload.sid) && !payload.act) {
+      const session = await prisma.session.findUnique({ where: { id: payload.sid }, select: { id: true } });
+      if (!session) {
+        const isUserToken =
+          payload.type === "refresh" ||
+          (UUID.test(payload.sub) && (await prisma.user.count({ where: { id: payload.sub } })) > 0);
+        if (isUserToken) {
+          res.json({ active: false });
+          return;
+        }
+      }
+    }
+
+    res.json({
+      active: true,
+      token_type: payload.type === "refresh" ? "refresh_token" : "access_token",
+      sub: payload.sub,
+      exp: payload.exp,
+      iat: payload.iat,
+      iss: payload.iss,
+      scopes: payload.scopes || [],
+      client_id: payload.aud,
+      roles: payload.roles || []
+    });
   } catch (error) {
     next(error);
   }
