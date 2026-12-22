@@ -254,3 +254,76 @@ describe("token types", () => {
     expect(sessions).toBe(1);
   });
 });
+
+describe("recovery codes", () => {
+  const email = uniqueEmail("recovery");
+  const secret = generateTotpSecret();
+  let codes: string[] = [];
+
+  beforeAll(async () => {
+    await register(email);
+    const { body } = await login(email);
+    const auth = { Authorization: `Bearer ${body.accessToken}` };
+    await request(app).post("/api/v1/auth/mfa/totp/enroll").set(auth);
+    // Swap in a known secret so the test can produce a valid code.
+    await prisma.mfaMethod.updateMany({ where: { userId: await userIdFor(email), type: "totp" }, data: { secret } });
+    const verify = await request(app).post("/api/v1/auth/mfa/totp/verify").set(auth).send({ code: generateTotpCode(secret) });
+    expect(verify.status).toBe(200);
+    codes = verify.body.recoveryCodes;
+  });
+
+  it("hands out 10 readable codes when TOTP is turned on, storing only hashes", async () => {
+    expect(codes).toHaveLength(10);
+    for (const c of codes) expect(c).toMatch(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/);
+    const rows = await prisma.mfaMethod.findMany({ where: { userId: await userIdFor(email), type: "recovery_code" } });
+    expect(rows).toHaveLength(10);
+    for (const r of rows) expect(codes).not.toContain(r.secret);
+  });
+
+  it("offers a recovery code at sign-in next to the authenticator app", async () => {
+    const { body } = await login(email);
+    expect(body.methods).toEqual(["totp", "recovery_code"]);
+  });
+
+  it("signs in with a recovery code once, then refuses the same code", async () => {
+    const first = await login(email);
+    const res = await request(app).post("/api/v1/auth/mfa/recovery/challenge").send({ mfa_token: first.body.mfaToken, code: codes[0].toLowerCase() });
+    expect(res.status).toBe(200);
+    expect(res.body.accessToken).toBeTruthy();
+
+    const second = await login(email);
+    const reuse = await request(app).post("/api/v1/auth/mfa/recovery/challenge").send({ mfa_token: second.body.mfaToken, code: codes[0] });
+    expect(reuse.status).toBe(400);
+
+    const status = await request(app).get("/api/v1/auth/mfa/recovery-codes").set("Authorization", `Bearer ${res.body.accessToken}`);
+    expect(status.body).toEqual({ remaining: 9, total: 10 });
+  });
+
+  it("rejects a made-up code", async () => {
+    const { body } = await login(email);
+    const res = await request(app).post("/api/v1/auth/mfa/recovery/challenge").send({ mfa_token: body.mfaToken, code: "ABCDE-FGHJK" });
+    expect(res.status).toBe(400);
+  });
+
+  it("makes a new set on request, and the old codes stop working", async () => {
+    const login1 = await login(email);
+    const signedIn = await request(app).post("/api/v1/auth/mfa/totp/challenge").send({ mfa_token: login1.body.mfaToken, code: generateTotpCode(secret) });
+    const auth = { Authorization: `Bearer ${signedIn.body.accessToken}` };
+
+    const fresh = await request(app).post("/api/v1/auth/mfa/recovery-codes").set(auth);
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.recoveryCodes).toHaveLength(10);
+
+    const login2 = await login(email);
+    const old = await request(app).post("/api/v1/auth/mfa/recovery/challenge").send({ mfa_token: login2.body.mfaToken, code: codes[1] });
+    expect(old.status).toBe(400);
+  });
+
+  it("will not make codes for a user with no authenticator app or passkey", async () => {
+    const other = uniqueEmail("norecovery");
+    await register(other);
+    const { body } = await login(other);
+    const res = await request(app).post("/api/v1/auth/mfa/recovery-codes").set("Authorization", `Bearer ${body.accessToken}`);
+    expect(res.status).toBe(400);
+  });
+});

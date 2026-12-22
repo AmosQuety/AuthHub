@@ -12,7 +12,7 @@ import { webhookService } from "../../services/webhook.service.js";
 // entry, webhook and response shape.
 // ---------------------------------------------------------------------------
 
-export type LoginMethod = "password" | "totp" | "email_code" | "passkey";
+export type LoginMethod = "password" | "totp" | "email_code" | "passkey" | "recovery_code";
 
 export interface LoginUser {
   id: string;

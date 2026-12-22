@@ -5,6 +5,7 @@ import redis from "../../db/redis.js";
 import { generateMfaToken, verifyMfaToken } from "../../core/crypto.js";
 import { sendMail, brandName, type MailTenant } from "../../core/mailer.js";
 import logger from "../../core/logger.js";
+import { countRecoveryCodes } from "../../core/recoveryCodes.js";
 
 // ---------------------------------------------------------------------------
 // Second-factor (step-up) helpers shared by password, social and passkey
@@ -15,9 +16,11 @@ import logger from "../../core/logger.js";
 //   - "passkey"    when the user has a passkey and the tenant allows passkeys
 //   - "email_code" only when the user has neither, as a fallback so a risky
 //                  sign-in or a tenant that requires MFA never locks them out
+//   - "recovery_code" alongside a strong factor, when the user still has
+//                  unused recovery codes (lost phone or passkey)
 // ---------------------------------------------------------------------------
 
-export type SecondFactor = "totp" | "passkey" | "email_code";
+export type SecondFactor = "totp" | "passkey" | "email_code" | "recovery_code";
 
 export interface TenantPolicy {
   requireMfa: boolean;
@@ -69,7 +72,9 @@ export async function secondFactorsNeeded(
   const strong = await strongFactorsFor(userId, policy);
   const required = strong.length > 0 || policy.requireMfa || riskScore >= RISK_STEP_UP_THRESHOLD;
   if (!required) return null;
-  return strong.length > 0 ? strong : ["email_code"];
+  if (strong.length === 0) return ["email_code"];
+  if ((await countRecoveryCodes(userId)) > 0) return [...strong, "recovery_code"];
+  return strong;
 }
 
 export interface MfaContext {

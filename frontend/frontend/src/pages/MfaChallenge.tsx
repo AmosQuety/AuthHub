@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuthActions } from "../contexts/AuthContext";
 import { api, ApiError } from "../lib/api";
-import { ShieldAlert, Loader2, Fingerprint, Mail, Smartphone } from "lucide-react";
+import { ShieldAlert, Loader2, Fingerprint, Mail, Smartphone, KeyRound } from "lucide-react";
 import { signInWithPasskey } from "../lib/passkey";
 
-type SecondFactor = "totp" | "passkey" | "email_code";
+type SecondFactor = "totp" | "passkey" | "email_code" | "recovery_code";
 
 interface ChallengeState {
   mfaToken: string | null;
@@ -13,7 +13,7 @@ interface ChallengeState {
   emailCodeSent: boolean;
 }
 
-const KNOWN: SecondFactor[] = ["totp", "passkey", "email_code"];
+const KNOWN: SecondFactor[] = ["totp", "passkey", "email_code", "recovery_code"];
 
 /**
  * Reads the challenge from router state (password sign-in) or from the query
@@ -71,7 +71,10 @@ export default function MfaChallenge() {
     setError("");
     setIsLoading(true);
     try {
-      const path = method === "email_code" ? "/auth/mfa/email/challenge" : "/auth/mfa/totp/challenge";
+      const path =
+        method === "email_code" ? "/auth/mfa/email/challenge"
+        : method === "recovery_code" ? "/auth/mfa/recovery/challenge"
+        : "/auth/mfa/totp/challenge";
       finish(await api.post(path, { mfa_token: mfaToken, code }, { skipAuthRefresh: true }));
     } catch (err: any) {
       setError(err instanceof ApiError ? err.message : "Invalid authentication code");
@@ -117,7 +120,11 @@ export default function MfaChallenge() {
       ? "Enter the 6-digit code we emailed you"
       : method === "totp"
         ? "Enter the code from your authenticator app"
-        : "Confirm it's you with your passkey";
+        : method === "recovery_code"
+          ? "Enter one of your saved recovery codes"
+          : "Confirm it's you with your passkey";
+
+  const isRecovery = method === "recovery_code";
 
   return (
     <div className="w-full max-w-md p-8 glass-card">
@@ -147,18 +154,24 @@ export default function MfaChallenge() {
             <input
               id="code"
               type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
+              inputMode={isRecovery ? "text" : "numeric"}
+              autoComplete={isRecovery ? "off" : "one-time-code"}
               required
-              className="input-field text-center text-2xl tracking-[0.5em] font-mono h-14"
-              placeholder="000000"
-              maxLength={6}
+              className={`input-field text-center font-mono h-14 ${isRecovery ? "text-xl tracking-[0.2em] uppercase" : "text-2xl tracking-[0.5em]"}`}
+              placeholder={isRecovery ? "XXXXX-XXXXX" : "000000"}
+              maxLength={isRecovery ? 11 : 6}
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} // strip non-digits
+              onChange={(e) =>
+                setCode(isRecovery ? e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "") : e.target.value.replace(/\D/g, ""))
+              }
             />
           </div>
 
-          <button type="submit" disabled={isLoading || code.length !== 6} className="btn-primary">
+          <button
+            type="submit"
+            disabled={isLoading || (isRecovery ? code.replace(/-/g, "").length !== 10 : code.length !== 6)}
+            className="btn-primary"
+          >
             {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Verify Code"}
           </button>
 
@@ -198,6 +211,7 @@ export default function MfaChallenge() {
                 {m === "passkey" && <><Fingerprint className="w-5 h-5" /> Use a passkey instead</>}
                 {m === "totp" && <><Smartphone className="w-5 h-5" /> Use your authenticator app</>}
                 {m === "email_code" && <><Mail className="w-5 h-5" /> Email me a code</>}
+                {m === "recovery_code" && <><KeyRound className="w-5 h-5" /> Use a recovery code</>}
               </button>
             ))}
           </div>

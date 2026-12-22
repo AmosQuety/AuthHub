@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
-import { QrCode, ShieldPlus, Loader2, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { QrCode, ShieldPlus, Loader2, ArrowLeft, CheckCircle2, KeyRound } from "lucide-react";
 
 export default function MfaSetup() {
   const [qrCodeUri, setQrCodeUri] = useState<string | null>(null);
@@ -12,6 +12,8 @@ export default function MfaSetup() {
   const [isLoading, setIsLoading] = useState(true);
   const [isVerifying, setIsVerifying] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [isMakingCodes, setIsMakingCodes] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
   const { success: toastSuccess, error: toastError } = useToast();
@@ -44,14 +46,32 @@ export default function MfaSetup() {
 
     setIsVerifying(true);
     try {
-      await api.post("/auth/mfa/totp/verify", { code });
+      const data = await api.post("/auth/mfa/totp/verify", { code });
       setSuccess(true);
       toastSuccess("MFA Enabled successfully");
-      setTimeout(() => navigate("/", { replace: true }), 2000);
+      if (Array.isArray(data?.recoveryCodes) && data.recoveryCodes.length > 0) {
+        // Stay on the page until the user has saved their recovery codes.
+        setRecoveryCodes(data.recoveryCodes);
+      } else {
+        setTimeout(() => navigate("/", { replace: true }), 2000);
+      }
     } catch (err: any) {
       toastError(err instanceof ApiError ? (err.message || "Invalid code.") : "An unexpected error occurred.");
     } finally {
       setIsVerifying(false);
+    }
+  };
+
+  const handleNewRecoveryCodes = async () => {
+    setIsMakingCodes(true);
+    try {
+      const data = await api.post("/auth/mfa/recovery-codes");
+      setRecoveryCodes(data.recoveryCodes);
+      toastSuccess("New recovery codes created. Your old codes no longer work.");
+    } catch (err: any) {
+      toastError(err instanceof ApiError ? (err.message || "Could not create recovery codes.") : "An unexpected error occurred.");
+    } finally {
+      setIsMakingCodes(false);
     }
   };
 
@@ -88,7 +108,28 @@ export default function MfaSetup() {
                 <CheckCircle2 className="w-8 h-8 text-emerald-400" />
               </div>
               <h2 className="text-2xl font-bold text-white mb-2" style={{ fontFamily: "'Outfit', sans-serif" }}>Secure & Ready</h2>
-              <p className="text-white/40 text-sm">Two-Factor Authentication is fully enabled. Redirecting...</p>
+              {recoveryCodes ? (
+                <div className="mt-6 text-left">
+                  <p className="text-white/60 text-sm mb-3">
+                    Save these recovery codes somewhere safe. If you lose your authenticator app, each code lets you sign in once. They won't be shown again.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 p-4 bg-black/40 border border-white/10 rounded-xl font-mono text-sm text-violet-200 select-all">
+                    {recoveryCodes.map((c) => <span key={c}>{c}</span>)}
+                  </div>
+                  <button type="button" onClick={() => navigate("/", { replace: true })} className="btn-primary w-full mt-5 h-12">
+                    I've saved my codes
+                  </button>
+                </div>
+              ) : user?.mfaEnabled ? (
+                <>
+                  <p className="text-white/40 text-sm">Two-Factor Authentication is enabled.</p>
+                  <button type="button" onClick={handleNewRecoveryCodes} disabled={isMakingCodes} className="btn-secondary w-full mt-6 h-12">
+                    {isMakingCodes ? <Loader2 className="w-5 h-5 animate-spin" /> : <><KeyRound className="w-5 h-5" /> Make new recovery codes</>}
+                  </button>
+                </>
+              ) : (
+                <p className="text-white/40 text-sm">Two-Factor Authentication is fully enabled. Redirecting...</p>
+              )}
             </div>
           ) : (
             <>

@@ -109,7 +109,7 @@ export const listUsers = async (req: Request, res: Response, next: NextFunction)
                     emailVerified: true,
                     roles: true,
                     createdAt: true,
-                    _count: { select: { sessions: true, mfaMethods: true } }
+                    _count: { select: { sessions: true, mfaMethods: { where: { enabled: true, type: { in: ["totp", "webauthn"] } } } } }
                 },
                 orderBy: { createdAt: "desc" },
                 skip: (page - 1) * limit,
