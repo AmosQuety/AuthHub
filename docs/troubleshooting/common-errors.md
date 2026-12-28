@@ -7,6 +7,13 @@ redirect_uri_mismatch
 - Fix: Ensure the exact redirect URI (including trailing slash and scheme) is registered for the OAuth client.
 - Prevention: Use canonical URLs and register all expected variants.
 
+CORS: origin not allowed
+
+- Cause: A browser app called AuthHub from an origin that isn't registered. AuthHub accepts its own dashboard origins (`ALLOWED_ORIGINS`) and the web origins of registered applications.
+- Symptom: The browser reports a CORS error, and the server logs `CORS: origin '...' not allowed`.
+- Fix: Register a redirect URI on that origin (for example `https://app.example.com/auth/callback` allows `https://app.example.com`), or add the origin to the application's Allowed Web Origins in the Developer Portal or with `PATCH /api/v1/developer/clients/:id`. The origin must match exactly, including scheme and port.
+- Note: Application origins get CORS without credentials. Send the access token in the `Authorization` header and don't rely on cookies. Apps that call AuthHub only from their own server never need this.
+
 invalid_client
 
 - Cause: Client ID not found or client_secret invalid for confidential clients.

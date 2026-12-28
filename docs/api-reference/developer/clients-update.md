@@ -2,7 +2,7 @@
 
 Purpose
 
-Update an OAuth client's name, redirect URIs, or confidential/public classification.
+Update an OAuth client's name, redirect URIs, allowed web origins, or confidential/public classification.
 
 Request schema
 
@@ -15,9 +15,12 @@ Request schema
 {
   "name": "Updated App Name",
   "redirectUris": ["https://app.example.com/callback"],
+  "allowedOrigins": ["https://app.example.com", "http://localhost:5173"],
   "isConfidential": true
 }
 ```
+
+All fields are optional. For `allowedOrigins`, leave it out to keep the current list, or send `[]` to go back to the origins of `redirectUris`. A non-empty list replaces that default. The change applies to CORS straight away.
 
 Response schema
 
@@ -30,6 +33,8 @@ Response schema
     "clientId": "client-id",
     "name": "Updated App Name",
     "redirectUris": ["https://app.example.com/callback"],
+    "allowedOrigins": ["https://app.example.com", "http://localhost:5173"],
+    "effectiveOrigins": ["https://app.example.com", "http://localhost:5173"],
     "isPublic": false
   }
 }
@@ -54,6 +59,8 @@ Error examples
 ```json
 { "error": "Forbidden: You do not own this client" }
 ```
+
+- 400 Bad Request when an entry in `allowedOrigins` isn't a bare origin (for example it has a path, a wildcard, or uses `http://` for a host other than localhost)
 
 Security notes
 

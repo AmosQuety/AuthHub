@@ -6,6 +6,7 @@ import { randomBytes } from "crypto";
 import { AuditService } from "../../core/audit.js";
 import { sendMail } from "../../core/mailer.js";
 import { generateTokens, hashPassword } from "../../core/crypto.js";
+import { validateAllowedOrigins, effectiveOrigins, invalidateClientOriginCache } from "../../core/clientOrigins.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -27,10 +28,16 @@ function generateClientId(name: string): string {
 
 export const createClient = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-        const { name, redirectUris, isConfidential, tenantId } = req.body;
+        const { name, redirectUris, isConfidential, tenantId, allowedOrigins } = req.body;
 
         if (!name || !redirectUris || !Array.isArray(redirectUris)) {
             res.status(400).json({ error: "Name and redirectUris (array) are required" });
+            return;
+        }
+
+        const origins = validateAllowedOrigins(allowedOrigins);
+        if (!origins.ok) {
+            res.status(400).json({ error: origins.error });
             return;
         }
 
@@ -42,16 +49,20 @@ export const createClient = async (req: Request, res: Response, next: NextFuncti
                 name,
                 clientSecretHash: clientSecret ? await hashPassword(clientSecret) : "none", // Storing none for public clients to satisfy non-null
                 redirectUris,
+                allowedOrigins: origins.origins,
                 isPublic: !isConfidential,
                 tenantId: tenantId || null,
             }
         });
+        invalidateClientOriginCache();
 
         // We only return the raw plain text secret ONCE on creation.
+        const { clientSecretHash: _hash, ...createdClient } = client;
         res.status(201).json({
             message: "Client created",
             client: {
-                ...client,
+                ...createdClient,
+                effectiveOrigins: effectiveOrigins(client),
                 clientSecret: clientSecret, // Only time this is visible
             }
         });
@@ -67,12 +78,13 @@ export const listClients = async (req: Request, res: Response, next: NextFunctio
                 clientId: true,
                 name: true,
                 redirectUris: true,
+                allowedOrigins: true,
                 isPublic: true,
                 tenantId: true,
                 createdAt: true,
             }
         });
-        res.json({ clients });
+        res.json({ clients: clients.map((c) => ({ ...c, effectiveOrigins: effectiveOrigins(c) })) });
     } catch (error) {
         next(error);
     }
@@ -84,6 +96,7 @@ export const deleteClient = async (req: Request, res: Response, next: NextFuncti
         await prisma.oAuthClient.delete({
             where: { clientId: id }
         });
+        invalidateClientOriginCache();
         res.json({ message: "Client deleted successfully" });
     } catch (error) {
         next(error);
