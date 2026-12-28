@@ -23,6 +23,18 @@ export const checkConsent = async (req: Request, res: Response, next: NextFuncti
       return;
     }
 
+    // The consent screen names the app, so look it up first. An unknown
+    // client_id is refused here, before the user is asked anything.
+    const client = await prisma.oAuthClient.findUnique({
+      where: { clientId: String(client_id) },
+      select: { name: true },
+    });
+    if (!client) {
+      res.status(400).json({ error: "invalid_client", error_description: "No application is registered with this client_id" });
+      return;
+    }
+    const clientName = client.name;
+
     const requestedScopes = scope ? String(scope).split(" ") : [];
 
     // Look for previous consent
@@ -37,16 +49,16 @@ export const checkConsent = async (req: Request, res: Response, next: NextFuncti
 
     if (!consent) {
       // Never consented to this app before
-      res.json({ consentRequired: true });
+      res.json({ consentRequired: true, clientName });
       return;
     }
 
     // Check if the previously granted scopes cover all the newly requested scopes
     if (hasAllScopes(consent.scopes, requestedScopes)) {
-      res.json({ consentRequired: false, previouslyGrantedScopes: consent.scopes });
+      res.json({ consentRequired: false, previouslyGrantedScopes: consent.scopes, clientName });
     } else {
       // User consented before, but this request asks for MORE scopes than before
-      res.json({ consentRequired: true });
+      res.json({ consentRequired: true, clientName });
     }
   } catch (error) {
     next(error);

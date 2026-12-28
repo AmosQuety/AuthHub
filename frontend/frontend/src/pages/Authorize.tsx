@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuthState } from "../contexts/AuthContext";
@@ -12,6 +12,8 @@ export default function Authorize() {
   
   // New state: initially true so we don't flash the consent screen if it's going to be auto-skipped
   const [checkingConsent, setCheckingConsent] = useState(true);
+  // The app's registered name, shown on the consent screen instead of its raw client ID
+  const [clientName, setClientName] = useState<string | null>(null);
 
   // Extract OAuth Parameters
   const clientId = searchParams.get("client_id");
@@ -83,8 +85,9 @@ export default function Authorize() {
 
     const checkExistingConsent = async () => {
       try {
-        const res = await api.get(`/oauth/consent-check?client_id=${clientId}&scope=${scope || ''}`);
+        const res = await api.get(`/oauth/consent-check?client_id=${encodeURIComponent(clientId)}&scope=${encodeURIComponent(scope || '')}`);
         if (mounted) {
+          if (typeof res.clientName === 'string') setClientName(res.clientName);
           if (res.consentRequired === false) {
             console.log('[AuthHub] Consent previously granted. Auto-approving login...');
             // Automatically grant access, bypassing UI
@@ -94,9 +97,14 @@ export default function Authorize() {
             setCheckingConsent(false);
           }
         }
-      } catch (err) {
-        console.error("Failed to check consent status. Falling back to manual consent UI.", err);
-        if (mounted) setCheckingConsent(false);
+      } catch (err: any) {
+        if (!mounted) return;
+        if (err?.data?.error === 'invalid_client') {
+          setError("This app isn't registered with AuthHub, so it can't sign you in. Its client ID may be wrong or incomplete.");
+        } else {
+          console.error("Failed to check consent status. Falling back to manual consent UI.", err);
+        }
+        setCheckingConsent(false);
       }
     };
 
@@ -123,6 +131,7 @@ export default function Authorize() {
 
   if (error) {
     return (
+      <CenteredPage>
       <div className="w-full max-w-md p-8 glass-card text-center">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-500/20 text-red-500 mb-6">
           <X className="w-8 h-8" />
@@ -130,13 +139,17 @@ export default function Authorize() {
         <h2 className="text-xl font-bold mb-2">Authorization Error</h2>
         <p className="text-gray-400 mb-8">{error}</p>
       </div>
+      </CenteredPage>
     );
   }
 
   // Parse scopes into readable bullet points
   const requestedScopes = scope ? scope.split(" ") : [];
 
+  const appLabel = clientName || "An external application";
+
   return (
+    <CenteredPage>
     <div className="w-full max-w-md bg-brand-base rounded-2xl border border-brand-border overflow-hidden shadow-2xl">
       {/* App Header Header */}
       <div className="bg-brand-surface p-6 text-center border-b border-brand-border relative">
@@ -144,9 +157,9 @@ export default function Authorize() {
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-base border border-brand-border shadow-sm mb-4">
           <Database className="w-8 h-8 text-brand-primary" />
         </div>
-        <h1 className="text-xl font-bold text-white">Application Integration</h1>
+        <h1 className="text-xl font-bold text-white break-words">{clientName ? `Sign in to ${clientName}` : "Application Integration"}</h1>
         <p className="text-gray-400 mt-2 text-sm max-w-xs mx-auto">
-          An external application (<span className="text-white font-medium">{clientId}</span>) wants to connect to your AuthHub account.
+          <span className="text-white font-medium break-words">{appLabel}</span> wants to connect to your AuthHub account.
         </p>
       </div>
 
@@ -154,7 +167,7 @@ export default function Authorize() {
         <div className="flex items-center gap-3 mb-6 p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400">
           <LogIn className="w-5 h-5 shrink-0" />
           <p className="text-sm">
-            You are signed in as <span className="font-semibold text-white">{user?.email}</span>.
+            You are signed in as <span className="font-semibold text-white break-all">{user?.email}</span>.
           </p>
         </div>
 
@@ -180,7 +193,7 @@ export default function Authorize() {
           )}
         </ul>
 
-        <div className="flex gap-3 pt-6 border-t border-brand-border">
+        <div className="flex flex-col-reverse sm:flex-row gap-3 pt-6 border-t border-brand-border">
           <button 
             type="button" 
             disabled={isLoading}
@@ -202,6 +215,16 @@ export default function Authorize() {
           </button>
         </div>
       </div>
+    </div>
+    </CenteredPage>
+  );
+}
+
+/** Full-height page that centres the card on any screen size. */
+function CenteredPage({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6">
+      {children}
     </div>
   );
 }

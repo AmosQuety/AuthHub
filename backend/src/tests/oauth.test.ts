@@ -147,3 +147,31 @@ describe("POST /api/v1/oauth/token — client_credentials grant", () => {
     expect(res.body.error).toBe("invalid_client");
   });
 });
+
+describe("GET /api/v1/oauth/consent-check", () => {
+  let token: string;
+
+  beforeAll(async () => {
+    const email = `consent_${crypto.randomUUID()}@authhub.test`;
+    await request(app).post("/api/v1/auth/register").send({ email, password: "TestPass123!" });
+    const login = await request(app).post("/api/v1/auth/login").send({ email, password: "TestPass123!" });
+    token = login.body.accessToken;
+  });
+
+  it("names the application, so the consent screen can show it", async () => {
+    const res = await request(app)
+      .get(`/api/v1/oauth/consent-check?client_id=${encodeURIComponent(publicClientId)}&scope=openid`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.consentRequired).toBe(true);
+    expect(res.body.clientName).toBe("Test Public Client");
+  });
+
+  it("refuses an unknown client_id with invalid_client", async () => {
+    const res = await request(app)
+      .get(`/api/v1/oauth/consent-check?client_id=${encodeURIComponent(publicClientId.slice(0, 15))}&scope=openid`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("invalid_client");
+  });
+});
