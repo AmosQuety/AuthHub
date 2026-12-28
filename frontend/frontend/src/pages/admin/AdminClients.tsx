@@ -25,6 +25,7 @@ export default function AdminClients() {
   const [isCreating, setIsCreating] = useState(false);
   const [newSecret, setNewSecret] = useState<{ clientId: string; clientSecret: string | null } | null>(null);
   const [copied, setCopied] = useState<"id" | "secret" | null>(null);
+  const [copiedRowId, setCopiedRowId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const loadClients = async () => {
@@ -59,6 +60,10 @@ export default function AdminClients() {
 
   const copyToClipboard = (text: string, key: "id" | "secret") => {
     navigator.clipboard.writeText(text); setCopied(key); setTimeout(() => setCopied(null), 2000);
+  };
+
+  const copyRowId = (clientId: string) => {
+    navigator.clipboard.writeText(clientId); setCopiedRowId(clientId); setTimeout(() => setCopiedRowId(null), 2000);
   };
 
   return (
@@ -162,7 +167,13 @@ export default function AdminClients() {
                     </div>
                   </td>
                   <td className="px-5 py-4">
-                    <span className="font-mono text-xs text-white/35 bg-white/4 px-2 py-1 rounded-md">{client.clientId.slice(0, 16)}…</span>
+                    <div className="flex items-center gap-1.5">
+                      {/* Full ID, never shortened, so a copy is always usable. */}
+                      <span className="font-mono text-xs text-white/50 bg-white/4 px-2 py-1 rounded-md break-all select-all">{client.clientId}</span>
+                      <button onClick={() => copyRowId(client.clientId)} className="flex-shrink-0 p-1.5 rounded-lg hover:bg-white/5 transition-colors" title="Copy client ID" aria-label={`Copy client ID for ${client.name}`}>
+                        {copiedRowId === client.clientId ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5 text-white/40" />}
+                      </button>
+                    </div>
                   </td>
                   <td className="px-5 py-4">
                     {client.isPublic
