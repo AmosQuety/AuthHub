@@ -88,15 +88,18 @@ export function AppList({
                   </span>
                 </td>
                 <td>
-                  <div className="flex items-center gap-2 group/copy">
-                    <code className="text-xs text-white/50 font-mono">
-                      {client.clientId.substring(0, 15)}...
+                  <div className="flex items-center gap-2">
+                    {/* Full ID, never shortened: a cut-off copy is a client ID AuthHub can't find. */}
+                    <code className="text-xs text-white/60 font-mono break-all select-all" title={client.clientId}>
+                      {client.clientId}
                     </code>
-                    <button 
+                    <button
                       onClick={() => copyToClipboard(client.clientId, `id_${client.clientId}`)}
-                      className="opacity-0 group-hover/copy:opacity-100 transition-opacity"
+                      className="flex-shrink-0 p-1 rounded hover:bg-white/5 transition-colors"
+                      title="Copy client ID"
+                      aria-label={`Copy client ID for ${client.name}`}
                     >
-                      <Copy className={`w-3 h-3 ${copyStatus[`id_${client.clientId}`] ? 'text-green-400' : 'text-white/30 hover:text-white'}`} />
+                      <Copy className={`w-3.5 h-3.5 ${copyStatus[`id_${client.clientId}`] ? 'text-green-400' : 'text-white/40 hover:text-white'}`} />
                     </button>
                   </div>
                 </td>
