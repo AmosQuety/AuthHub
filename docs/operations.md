@@ -65,7 +65,7 @@ Security Best Practices for Operations
 - Use HTTPS everywhere and HSTS.
 - Use secure cookie flags in production (HttpOnly, Secure, SameSite as appropriate).
 - Protect admin and developer routes behind strong access controls.
-- Limit origins via `ALLOWED_ORIGINS`.
+- Limit origins via `ALLOWED_ORIGINS`. It only needs AuthHub's own dashboard: browser apps are allowed from the web origins registered on each application (their Allowed Web Origins, or else the origins of their redirect URIs), without credentials. Changes to an app apply at once on the instance that made them and within a minute on others.
 
 See source code references:
 

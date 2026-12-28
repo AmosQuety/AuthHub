@@ -66,6 +66,9 @@ model OAuthClient {
   clientSecretHash  String   @map("client_secret_hash")
   isPublic          Boolean  @default(false) @map("is_public")
   redirectUris      String[] @map("redirect_uris")
+  /// Browser origins allowed to call AuthHub directly (CORS). Empty means
+  /// "use the origins of redirectUris".
+  allowedOrigins    String[] @default([]) @map("allowed_origins")
   scopes            String[] @default([])
   name              String
   tenantId          String?  @map("tenant_id") @db.Uuid

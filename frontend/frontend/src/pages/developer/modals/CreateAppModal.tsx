@@ -12,6 +12,8 @@ interface CreateAppModalProps {
   setNewClientName: (name: string) => void;
   newClientUris: string;
   setNewClientUris: (uris: string) => void;
+  newClientOrigins: string;
+  setNewClientOrigins: (origins: string) => void;
   isConfidential: boolean;
   setIsConfidential: (confidential: boolean) => void;
   handleCreate: (e: React.FormEvent) => Promise<void>;
@@ -28,6 +30,8 @@ export function CreateAppModal({
   setNewClientName,
   newClientUris,
   setNewClientUris,
+  newClientOrigins,
+  setNewClientOrigins,
   isConfidential,
   setIsConfidential,
   handleCreate,
@@ -132,6 +136,23 @@ export function CreateAppModal({
                     {selectedType === 'api' 
                       ? 'Even for direct API integrations, a callback URI is technically required for OAuth compliance (you can put your backend URL).' 
                       : 'Where AuthHub should send users after log in.'}
+                  </p>
+                </div>
+              )}
+
+              {selectedType !== 'm2m' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Allowed Web Origins <span className="text-gray-500 font-normal">(optional, comma separated)</span>
+                  </label>
+                  <textarea
+                    className="input-field min-h-[60px] py-3 text-sm"
+                    placeholder="https://myapp.com, http://localhost:5173"
+                    value={newClientOrigins}
+                    onChange={e => setNewClientOrigins(e.target.value)}
+                  />
+                  <p className="text-[10px] text-gray-500 mt-2">
+                    Browser apps on these origins can call AuthHub directly (CORS). Leave empty to use the origins of your redirect URIs. Use https, or http only for localhost, with no path or wildcard. Apps that call AuthHub only from their own server don't need this.
                   </p>
                 </div>
               )}

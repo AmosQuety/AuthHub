@@ -19,6 +19,7 @@ import { runKeepAlive } from "./db/keep-alive.js";
 import { openApiSpec } from "./docs/openapi.js";
 import redis from "./db/redis.js";
 import logger from "./core/logger.js";
+import { isRegisteredAppOrigin } from "./core/clientOrigins.js";
 
 dotenv.config();
 
@@ -55,7 +56,14 @@ app.use(
     xssFilter: true,
   })
 );
-// CORS — only allow explicitly whitelisted origins from env
+// CORS
+// 1. ALLOWED_ORIGINS (env) is for AuthHub's own dashboard. Only these origins
+//    get credentialed CORS, because the dashboard relies on session cookies.
+// 2. Any other origin is allowed when it exactly matches the web origin of a
+//    registered application (its allowedOrigins, or else the origins of its
+//    redirect URIs). These browser apps authenticate with bearer tokens, so they
+//    never get Access-Control-Allow-Credentials: a registered origin can't read
+//    responses made with an AuthHub user's cookies.
 // `||` (not `??`) so an unset AND a blank ALLOWED_ORIGINS both fall back to the default —
 // `??` only catches null/undefined, and a blank string would otherwise resolve to zero
 // allowed origins, silently blocking all CORS requests.
@@ -65,16 +73,22 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:8081,ht
   .filter(Boolean);
 
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow server-to-server (no origin) or whitelisted origins
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error(`CORS: origin '${origin}' not allowed`));
-      }
-    },
-    credentials: true,
+  cors((req, callback) => {
+    const origin = req.headers.origin;
+    // Server-to-server (no origin) or the dashboard
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, { origin: true, credentials: true });
+      return;
+    }
+    isRegisteredAppOrigin(origin)
+      .then((registered) => {
+        if (registered) {
+          callback(null, { origin: true, credentials: false });
+        } else {
+          callback(new Error(`CORS: origin '${origin}' not allowed`));
+        }
+      })
+      .catch((err) => callback(err));
   })
 );
 

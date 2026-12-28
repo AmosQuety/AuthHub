@@ -1,4 +1,4 @@
-import { Plus, Trash2, RefreshCcw, Eye, EyeOff, ExternalLink, Code, Settings, Copy } from 'lucide-react';
+import { Plus, Trash2, RefreshCcw, Eye, EyeOff, ExternalLink, Code, Settings, Copy, Globe } from 'lucide-react';
 import type { OAuthClient } from './types';
 
 interface AppListProps {
@@ -7,6 +7,7 @@ interface AppListProps {
   setGuideClient: (client: OAuthClient) => void;
   setSettingsClient: (client: OAuthClient) => void;
   setSettingsForm: (form: any) => void;
+  setOriginsClient: (client: OAuthClient) => void;
   handleDelete: (id: string) => void;
   revealedSecrets: Record<string, string>;
   setRevealedSecrets: (secrets: Record<string, string>) => void;
@@ -21,6 +22,7 @@ export function AppList({
   setGuideClient,
   setSettingsClient,
   setSettingsForm,
+  setOriginsClient,
   handleDelete,
   revealedSecrets,
   setRevealedSecrets,
@@ -109,6 +111,13 @@ export function AppList({
                       title="Integration Guide"
                     >
                       <ExternalLink className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => setOriginsClient(client)}
+                      className="p-1.5 text-white/30 hover:text-cyan-400 rounded transition-colors"
+                      title={`Web origins: ${(client.effectiveOrigins ?? []).join(', ') || 'none'}`}
+                    >
+                      <Globe className="w-4 h-4" />
                     </button>
                     {client.tenantId && (
                       <button

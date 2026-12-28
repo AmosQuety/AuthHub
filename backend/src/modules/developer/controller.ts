@@ -4,6 +4,7 @@ import { subDays, startOfDay } from "date-fns";
 import { hashPassword, encryptSymmetric } from "../../core/crypto.js";
 import { randomBytes } from "crypto";
 import { WEBHOOK_EVENTS, PORTAL_WEBHOOK_DESCRIPTION } from "../../services/webhook.service.js";
+import { validateAllowedOrigins, effectiveOrigins, invalidateClientOriginCache } from "../../core/clientOrigins.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -99,7 +100,7 @@ async function withWebhookUrls<T extends { id: string; smtpPassHash?: string | n
  */
 export const createClient = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-        const { name, redirectUris, isConfidential } = req.body;
+        const { name, redirectUris, isConfidential, allowedOrigins } = req.body;
         const userId = req.user?.sub;
 
         if (!userId) {
@@ -109,6 +110,12 @@ export const createClient = async (req: Request, res: Response, next: NextFuncti
 
         if (!name || !redirectUris || !Array.isArray(redirectUris)) {
             res.status(400).json({ error: "Name and redirectUris (array) are required" });
+            return;
+        }
+
+        const origins = validateAllowedOrigins(allowedOrigins);
+        if (!origins.ok) {
+            res.status(400).json({ error: origins.error });
             return;
         }
 
@@ -134,6 +141,7 @@ export const createClient = async (req: Request, res: Response, next: NextFuncti
                     name,
                     clientSecretHash: clientSecret ? await hashPassword(clientSecret) : "none",
                     redirectUris,
+                    allowedOrigins: origins.origins,
                     isPublic: !isConfidential,
                     ownerId: userId,
                     tenantId: tenant.id,    // ← Links this client to the tenant space
@@ -143,11 +151,14 @@ export const createClient = async (req: Request, res: Response, next: NextFuncti
             return { tenant, client };
         });
         // ─────────────────────────────────────────────────────────────────────
+        invalidateClientOriginCache();
 
+        const { clientSecretHash: _hash, ...createdClient } = result.client;
         res.status(201).json({
             message: "Application registered. A new isolated tenant space has been provisioned.",
             client: {
-                ...result.client,
+                ...createdClient,
+                effectiveOrigins: effectiveOrigins(result.client),
                 clientSecret,           // Only shown once — user must save this
             },
             tenant: {
@@ -180,6 +191,7 @@ export const listClients = async (req: Request, res: Response, next: NextFunctio
                 clientId: true,
                 name: true,
                 redirectUris: true,
+                allowedOrigins: true,
                 isPublic: true,
                 tenantId: true,   // ← needed for "Tenant Isolated" badge in UI
                 tenant: true,     // ← needed for the Tenant Settings modal in UI
@@ -188,7 +200,7 @@ export const listClients = async (req: Request, res: Response, next: NextFunctio
         });
         const tenants = await withWebhookUrls(clients.map((c) => c.tenant).filter((t): t is NonNullable<typeof t> => !!t));
         const byId = new Map(tenants.map((t) => [t.id, t]));
-        res.json({ clients: clients.map((c) => ({ ...c, tenant: c.tenant ? byId.get(c.tenant.id) ?? null : null })) });
+        res.json({ clients: clients.map((c) => ({ ...c, effectiveOrigins: effectiveOrigins(c), tenant: c.tenant ? byId.get(c.tenant.id) ?? null : null })) });
     } catch (error) {
         next(error);
     }
@@ -232,6 +244,7 @@ export const deleteClient = async (req: Request, res: Response, next: NextFuncti
              }
         });
         
+        invalidateClientOriginCache();
         res.json({ message: "Client and its isolated tenant space deleted successfully" });
     } catch (error) {
         next(error);
@@ -335,7 +348,7 @@ export const updateClient = async (req: Request, res: Response, next: NextFuncti
     try {
         const id = req.params.id as string;
         const userId = req.user?.sub;
-        const { name, redirectUris, isConfidential } = req.body;
+        const { name, redirectUris, isConfidential, allowedOrigins } = req.body;
 
         if (!userId) {
             res.status(401).json({ error: "Unauthorized" });
@@ -356,16 +369,39 @@ export const updateClient = async (req: Request, res: Response, next: NextFuncti
             return;
         }
 
+        if (redirectUris !== undefined && !Array.isArray(redirectUris)) {
+            res.status(400).json({ error: "redirectUris must be an array" });
+            return;
+        }
+
+        // allowedOrigins: omit to keep the current list, [] to go back to the
+        // origins of the redirect URIs.
+        let nextOrigins = client.allowedOrigins;
+        if (allowedOrigins !== undefined) {
+            const origins = validateAllowedOrigins(allowedOrigins);
+            if (!origins.ok) {
+                res.status(400).json({ error: origins.error });
+                return;
+            }
+            nextOrigins = origins.origins;
+        }
+
         const updatedClient = await prisma.oAuthClient.update({
             where: { clientId: id },
             data: {
                 name: name !== undefined ? name : client.name,
                 redirectUris: redirectUris !== undefined ? redirectUris : client.redirectUris,
+                allowedOrigins: nextOrigins,
                 isPublic: isConfidential !== undefined ? !isConfidential : client.isPublic,
             }
         });
+        invalidateClientOriginCache();
 
-        res.json({ message: "Client updated successfully", client: updatedClient });
+        const { clientSecretHash: _secret, ...safeClient } = updatedClient;
+        res.json({
+            message: "Client updated successfully",
+            client: { ...safeClient, effectiveOrigins: effectiveOrigins(updatedClient) },
+        });
     } catch (error) {
         next(error);
     }

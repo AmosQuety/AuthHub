@@ -7,6 +7,7 @@ import { CreatedAppBanner } from './developer/CreatedAppBanner';
 import { CreateAppModal } from './developer/modals/CreateAppModal';
 import { IntegrationGuideModal } from './developer/modals/IntegrationGuideModal';
 import { TenantSettingsModal } from './developer/modals/TenantSettingsModal';
+import { WebOriginsModal } from './developer/modals/WebOriginsModal';
 import type { OAuthClient, StatsData, CreatedClientData } from './developer/types';
 
 export default function DeveloperPortal() {
@@ -18,6 +19,8 @@ export default function DeveloperPortal() {
   const [selectedType, setSelectedType] = useState<'api' | 'oauth' | 'm2m' | null>(null);
   const [newClientName, setNewClientName] = useState('');
   const [newClientUris, setNewClientUris] = useState('');
+  const [newClientOrigins, setNewClientOrigins] = useState('');
+  const [originsClient, setOriginsClient] = useState<OAuthClient | null>(null);
   const [isConfidential, setIsConfidential] = useState(true);
   const [createdClient, setCreatedClient] = useState<CreatedClientData | null>(null);
   
@@ -58,9 +61,11 @@ export default function DeveloperPortal() {
     setCreateError('');
     try {
       const uris = newClientUris.split(',').map(u => u.trim()).filter(Boolean);
+      const origins = newClientOrigins.split(/[,\n]/).map(o => o.trim()).filter(Boolean);
       const data = await api.post('/developer/clients', {
         name: newClientName,
         redirectUris: uris,
+        ...(origins.length > 0 ? { allowedOrigins: origins } : {}),
         isConfidential: isConfidential
       });
       setCreatedClient({
@@ -72,6 +77,7 @@ export default function DeveloperPortal() {
       setClients([...clients, data.client]);
       setNewClientName('');
       setNewClientUris('');
+      setNewClientOrigins('');
       setShowCreateModal(false);
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : 'Failed to create client');
@@ -187,6 +193,7 @@ export default function DeveloperPortal() {
           setGuideClient={setGuideClient}
           setSettingsClient={setSettingsClient}
           setSettingsForm={setSettingsForm}
+          setOriginsClient={setOriginsClient}
           handleDelete={handleDelete}
           revealedSecrets={revealedSecrets}
           setRevealedSecrets={setRevealedSecrets}
@@ -208,10 +215,24 @@ export default function DeveloperPortal() {
           setNewClientName={setNewClientName}
           newClientUris={newClientUris}
           setNewClientUris={setNewClientUris}
+          newClientOrigins={newClientOrigins}
+          setNewClientOrigins={setNewClientOrigins}
           isConfidential={isConfidential}
           setIsConfidential={setIsConfidential}
           handleCreate={handleCreate}
           createError={createError}
+        />
+      )}
+
+      {/* Web Origins Modal */}
+      {originsClient && (
+        <WebOriginsModal
+          client={originsClient}
+          onClose={() => setOriginsClient(null)}
+          onSaved={(updated) => {
+            setClients(clients.map(c => c.clientId === updated.clientId ? { ...c, ...updated, tenant: c.tenant } : c));
+            setOriginsClient(null);
+          }}
         />
       )}
 

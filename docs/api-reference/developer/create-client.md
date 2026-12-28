@@ -14,9 +14,12 @@ Request schema
 {
   "name": "My App",
   "redirectUris": ["https://app.example.com/callback"],
+  "allowedOrigins": ["https://app.example.com"],
   "isConfidential": true
 }
 ```
+
+- `allowedOrigins` (optional): browser origins allowed to call AuthHub directly (CORS), such as a single-page app that exchanges the login code for tokens. Leave it out to use the origins of `redirectUris`; in this example that's `https://app.example.com` either way. Each entry must be `https://host[:port]`, or `http://` only for `localhost` and `127.0.0.1`, with no path or wildcard. At most 20.
 
 Response schema
 
@@ -29,6 +32,8 @@ Response schema
     "clientId": "uuid",
     "name": "My App",
     "redirectUris": ["https://app.example.com/callback"],
+    "allowedOrigins": ["https://app.example.com"],
+    "effectiveOrigins": ["https://app.example.com"],
     "isPublic": false,
     "tenantId": "tenant-id",
     "clientSecret": "shown-once"
@@ -43,7 +48,7 @@ Response schema
 
 Error examples
 
-- 400 Bad Request when name or redirectUris are missing
+- 400 Bad Request when name or redirectUris are missing, or an entry in allowedOrigins isn't a valid origin
 - 409 Conflict when a duplicate app name exists
 
 Security notes
@@ -51,6 +56,7 @@ Security notes
 - The secret is shown once at creation time.
 - A new tenant is provisioned atomically with the client.
 - The authenticated user becomes the client owner.
+- `effectiveOrigins` is what AuthHub actually allows for browser calls. Those origins get CORS without credentials (no cookies), so browser apps must send their access token as a bearer token.
 
 Common mistakes
 

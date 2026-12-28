@@ -3,6 +3,10 @@ export interface OAuthClient {
   name: string;
   isPublic: boolean;
   redirectUris: string[];
+  /** Origins the developer set. Empty means "use the redirect URI origins". */
+  allowedOrigins?: string[];
+  /** The origins AuthHub actually allows for browser (CORS) calls. */
+  effectiveOrigins?: string[];
   tenantId: string | null;
   tenant?: any;
   createdAt: string;
