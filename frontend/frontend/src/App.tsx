@@ -64,6 +64,9 @@ const AdminDashboard = __INCLUDE_ADMIN__
 const AdminTenants = __INCLUDE_ADMIN__
   ? lazy(() => import("./pages/admin/Tenants"))
   : (() => null) as unknown as LazyExoticComponent<React.ComponentType<any>>;
+const AdminTenantDetails = __INCLUDE_ADMIN__
+  ? lazy(() => import("./pages/admin/TenantDetails"))
+  : (() => null) as unknown as LazyExoticComponent<React.ComponentType<any>>;
 const SystemSettings = __INCLUDE_ADMIN__
   ? lazy(() => import("./pages/admin/SystemSettings"))
   : (() => null) as unknown as LazyExoticComponent<React.ComponentType<any>>;
@@ -145,6 +148,7 @@ export default function App() {
                           <Route path="/admin/clients" element={<AdminClients />} />
                           <Route path="/admin/dashboard" element={<AdminDashboard />} />
                           <Route path="/admin/tenants" element={<AdminTenants />} />
+                          <Route path="/admin/tenants/:id" element={<AdminTenantDetails />} />
                           <Route path="/admin/settings" element={<SystemSettings />} />
                           <Route path="/admin/keys" element={<RootKeys />} />
                           <Route path="/settings/branding" element={<AdminTenantConfig />} />
