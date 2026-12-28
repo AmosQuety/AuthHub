@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createClient, listClients, deleteClient, listUsers, deleteUser, impersonateUser, createTenant, listTenants, getTenant, updateTenant, deleteTenant, globalSearch } from "./controller.js";
+import { createClient, listClients, deleteClient, listUsers, deleteUser, impersonateUser, createTenant, listTenants, getTenant, listTenantUsers, listTenantClients, updateTenant, deleteTenant, globalSearch } from "./controller.js";
 import { authenticate } from "../../middlewares/authenticate.js";
 import { requireRole } from "../../middlewares/requireRole.js";
 import observabilityRouter from "../observability/router.js";
@@ -26,6 +26,8 @@ router.post("/users/:id/impersonate", impersonateUser);
 router.get("/tenants", listTenants);
 router.post("/tenants", createTenant);
 router.get("/tenants/:id", getTenant);
+router.get("/tenants/:id/users", listTenantUsers);
+router.get("/tenants/:id/clients", listTenantClients);
 router.patch("/tenants/:id", updateTenant);
 router.delete("/tenants/:id", deleteTenant);
 

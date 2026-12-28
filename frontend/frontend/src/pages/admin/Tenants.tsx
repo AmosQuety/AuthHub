@@ -1,10 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { 
   Globe, Plus, Search, Filter, ArrowUpRight, 
   Loader2, MoreHorizontal, Shield, Users as UsersIcon,
-  Package
+  Package, Eye, Trash2
 } from "lucide-react";
 import { api } from "../../lib/api";
+import DeleteTenantModal from "./DeleteTenantModal";
 
 interface Tenant {
   id: string;
@@ -25,10 +27,39 @@ export default function Tenants() {
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState("");
   const [createForm, setCreateForm] = useState({ name: "", customDomain: "", logoUrl: "", primaryColor: "" });
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  // The table sits in an overflow-hidden card, so the menu is placed with
+  // fixed coordinates taken from its button rather than inside the row.
+  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
+  const [tenantToDelete, setTenantToDelete] = useState<Tenant | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetchTenants();
   }, []);
+
+  // Close the row menu on an outside click or Escape.
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onPointer = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpenMenuId(null);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenMenuId(null); };
+    const onScroll = () => setOpenMenuId(null);
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onScroll);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [openMenuId]);
+
+  const openTenant = (id: string) => navigate(`/admin/tenants/${id}`);
 
   const fetchTenants = async () => {
     try {
@@ -73,7 +104,7 @@ export default function Tenants() {
 
   const filteredTenants = tenants.filter(t => 
     t.name.toLowerCase().includes(search.toLowerCase()) || 
-    t.clientId.toLowerCase().includes(search.toLowerCase())
+    (t.clientId || "").toLowerCase().includes(search.toLowerCase())
   );
 
   if (isLoading) {
@@ -132,7 +163,13 @@ export default function Tenants() {
             </thead>
             <tbody>
               {filteredTenants.map((t) => (
-                <tr key={t.id} className="group">
+                <tr
+                  key={t.id}
+                  className="group cursor-pointer"
+                  tabIndex={0}
+                  onClick={() => openTenant(t.id)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) openTenant(t.id); }}
+                >
                   <td>
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-lg bg-violet-500/10 text-violet-400 flex items-center justify-center text-xs font-bold border border-violet-500/20">
@@ -158,10 +195,44 @@ export default function Tenants() {
                   <td className="text-xs text-white/40">
                     {new Date(t.createdAt).toLocaleDateString()}
                   </td>
-                  <td>
-                    <button className="p-1.5 rounded-lg hover:bg-white/5 text-white/20 hover:text-white transition-all">
-                      <MoreHorizontal className="w-4 h-4" />
-                    </button>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <div className="relative" ref={openMenuId === t.id ? menuRef : undefined}>
+                      <button
+                        aria-label={`Actions for ${t.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openMenuId === t.id}
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setMenuPos({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
+                          setOpenMenuId((current) => (current === t.id ? null : t.id));
+                        }}
+                        className="p-1.5 rounded-lg hover:bg-white/5 text-white/20 hover:text-white transition-all"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                      </button>
+                      {openMenuId === t.id && menuPos && (
+                        <div
+                          role="menu"
+                          style={{ top: menuPos.top, right: menuPos.right, background: "var(--bg-base)" }}
+                          className="fixed z-40 w-44 rounded-xl border border-white/10 shadow-2xl py-1"
+                        >
+                          <button
+                            role="menuitem"
+                            onClick={() => { setOpenMenuId(null); openTenant(t.id); }}
+                            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-white/70 hover:text-white hover:bg-white/5"
+                          >
+                            <Eye className="w-4 h-4" /> View details
+                          </button>
+                          <button
+                            role="menuitem"
+                            onClick={() => { setOpenMenuId(null); setTenantToDelete(t); }}
+                            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10"
+                          >
+                            <Trash2 className="w-4 h-4" /> Delete tenant
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -169,6 +240,17 @@ export default function Tenants() {
           </table>
         </div>
       </div>
+
+      {tenantToDelete && (
+        <DeleteTenantModal
+          tenant={{ id: tenantToDelete.id, name: tenantToDelete.name, users: tenantToDelete._count.users, clients: tenantToDelete._count.clients }}
+          onClose={() => setTenantToDelete(null)}
+          onDeleted={(id) => {
+            setTenants((current) => current.filter((t) => t.id !== id));
+            setTenantToDelete(null);
+          }}
+        />
+      )}
 
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

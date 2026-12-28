@@ -265,10 +265,77 @@ export const getTenant = async (req: Request, res: Response, next: NextFunction)
                 smtpPort: true,
                 smtpUser: true,
                 createdAt: true,
+                owner: { select: { id: true, email: true, name: true } },
+                _count: { select: { users: true, clients: true, webhooks: true } },
             },
         });
         if (!tenant) { res.status(404).json({ error: "Tenant not found" }); return; }
         res.json({ tenant });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// GET /admin/tenants/:id/users
+export const listTenantUsers = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const tenantId = req.params.id as string;
+        const page = Math.max(1, parseInt(req.query.page as string || "1", 10) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string || "20", 10) || 20));
+        const search = (req.query.search as string || "").trim();
+
+        const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } });
+        if (!tenant) { res.status(404).json({ error: "Tenant not found" }); return; }
+
+        const where = {
+            tenantId,
+            ...(search ? { email: { contains: search, mode: "insensitive" as const } } : {}),
+        };
+
+        const [users, total] = await Promise.all([
+            prisma.user.findMany({
+                where,
+                select: {
+                    id: true,
+                    email: true,
+                    name: true,
+                    emailVerified: true,
+                    roles: true,
+                    createdAt: true,
+                },
+                orderBy: { createdAt: "desc" },
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            prisma.user.count({ where }),
+        ]);
+
+        res.json({ users, total, page, limit });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// GET /admin/tenants/:id/clients
+export const listTenantClients = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const tenantId = req.params.id as string;
+        const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true } });
+        if (!tenant) { res.status(404).json({ error: "Tenant not found" }); return; }
+
+        const clients = await prisma.oAuthClient.findMany({
+            where: { tenantId },
+            select: {
+                clientId: true,
+                name: true,
+                isPublic: true,
+                redirectUris: true,
+                createdAt: true,
+                owner: { select: { id: true, email: true } },
+            },
+            orderBy: { createdAt: "desc" },
+        });
+        res.json({ clients });
     } catch (error) {
         next(error);
     }
@@ -296,9 +363,40 @@ export const updateTenant = async (req: Request, res: Response, next: NextFuncti
 };
 
 // DELETE /admin/tenants/:id
+// Only empty tenants can be deleted. The schema would otherwise detach the
+// tenant's users and applications (tenant_id set to NULL) without a word, so
+// they would carry on signing in with the platform's branding and settings.
+// Move or remove them first; the response says how many are left.
 export const deleteTenant = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-        await prisma.tenant.delete({ where: { id: req.params.id as string } });
+        const id = req.params.id as string;
+        const tenant = await prisma.tenant.findUnique({
+            where: { id },
+            select: { id: true, name: true, clientId: true, _count: { select: { users: true, clients: true } } },
+        });
+        if (!tenant) { res.status(404).json({ error: "Tenant not found" }); return; }
+
+        const { users, clients } = tenant._count;
+        if (users > 0 || clients > 0) {
+            res.status(409).json({
+                error: `This tenant still has ${users} user(s) and ${clients} application(s). Move or remove them before deleting it.`,
+                users,
+                clients,
+            });
+            return;
+        }
+
+        // Webhook endpoints belong to the tenant and are removed with it (onDelete: Cascade).
+        await prisma.tenant.delete({ where: { id } });
+
+        AuditService.log({
+            userId: req.user?.sub,
+            action: "TENANT_DELETED",
+            status: "SUCCESS",
+            ipAddress: req.ip,
+            details: { tenantId: tenant.id, name: tenant.name, clientId: tenant.clientId },
+        });
+
         res.json({ message: "Tenant deleted" });
     } catch (error: any) {
         if (error?.code === "P2025") { res.status(404).json({ error: "Tenant not found" }); return; }
